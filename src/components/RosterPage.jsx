@@ -299,10 +299,30 @@ const PlayerCard = ({ player, isAdmin, canEdit, onEdit, onDelete }) => {
 }
 
 // Mini Formation Preview Component
-const FormationPreview = ({ formations, selectedTeam }) => {
+const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
   const teamFormation = formations[selectedTeam]
   const formationKey = teamFormation?.system || '4-4-2'
   const formationData = FORMATIONS[formationKey] || FORMATIONS['4-4-2']
+
+  // Helper to get player by ID
+  const getPlayer = (playerId) => {
+    return players.find(p => p.id === playerId)
+  }
+
+  // Helper to get first name or short name
+  const getShortName = (player) => {
+    if (!player?.name) return ''
+    const names = player.name.split(' ')
+    // Return first name, max 8 chars
+    return names[0].slice(0, 8)
+  }
+
+  // Get subs list
+  const subs = (teamFormation?.subs || [])
+    .map(playerId => getPlayer(playerId))
+    .filter(Boolean)
+
+  const filledPositions = Object.values(teamFormation?.starters || {}).filter(Boolean).length
 
   return (
     <div
@@ -369,28 +389,47 @@ const FormationPreview = ({ formations, selectedTeam }) => {
         </svg>
 
         {/* Player Positions */}
-        {formationData.positions.map((pos, idx) => {
-          const hasPlayer = teamFormation?.starters?.[pos.id]
+        {formationData.positions.map((pos) => {
+          const playerId = teamFormation?.starters?.[pos.id]
+          const player = playerId ? getPlayer(playerId) : null
+          const hasPlayer = !!player
+
           return (
             <div
               key={pos.id}
-              className="absolute transform -translate-x-1/2 -translate-y-1/2"
+              className="absolute transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
               style={{
                 left: `${pos.x}%`,
                 top: `${pos.y}%`,
               }}
             >
+              {/* Player dot/circle */}
               <div
-                className="w-3 h-3 rounded-full border"
+                className="w-5 h-5 rounded-full border-2 flex items-center justify-center text-[6px] font-bold"
                 style={{
                   backgroundColor: hasPlayer
                     ? theme.colors.green
-                    : 'rgba(255, 255, 255, 0.3)',
+                    : 'rgba(255, 255, 255, 0.2)',
                   borderColor: hasPlayer
                     ? theme.colors.green
-                    : 'rgba(255, 255, 255, 0.5)',
+                    : 'rgba(255, 255, 255, 0.4)',
+                  color: hasPlayer ? theme.colors.background : 'rgba(255,255,255,0.5)'
                 }}
-              />
+              >
+                {hasPlayer ? '' : pos.id.replace(/[0-9]/g, '')}
+              </div>
+              {/* Player name label */}
+              {hasPlayer && (
+                <span
+                  className="text-[8px] font-semibold mt-0.5 px-1 rounded whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'rgba(0,0,0,0.6)',
+                    color: theme.colors.white
+                  }}
+                >
+                  {getShortName(player)}
+                </span>
+              )}
             </div>
           )
         })}
@@ -399,9 +438,41 @@ const FormationPreview = ({ formations, selectedTeam }) => {
       {/* Filled Positions Count */}
       <div className="mt-3 text-center">
         <span className="text-xs" style={{ color: theme.colors.textSecondary }}>
-          {Object.values(teamFormation?.starters || {}).filter(Boolean).length} / 11 positions filled
+          {filledPositions} / 11 positions filled
         </span>
       </div>
+
+      {/* Substitutes Section */}
+      {subs.length > 0 && (
+        <div className="mt-4 pt-3 border-t border-white/10">
+          <h4 className="text-sm font-medium mb-2" style={{ color: theme.colors.textSecondary }}>
+            Substitutes ({subs.length})
+          </h4>
+          <div className="flex flex-wrap gap-1.5">
+            {subs.map((player, idx) => (
+              <span
+                key={player.id || idx}
+                className="px-2 py-1 rounded text-xs font-medium"
+                style={{
+                  backgroundColor: 'rgba(255, 200, 27, 0.2)',
+                  color: theme.colors.yellow
+                }}
+              >
+                {getShortName(player)}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Empty state for subs */}
+      {subs.length === 0 && filledPositions > 0 && (
+        <div className="mt-4 pt-3 border-t border-white/10">
+          <p className="text-xs text-center" style={{ color: theme.colors.textMuted }}>
+            No substitutes assigned
+          </p>
+        </div>
+      )}
     </div>
   )
 }
@@ -670,7 +741,8 @@ const RosterPage = ({
             <h2 className="text-white font-bold text-xl mb-4">Formation</h2>
             <FormationPreview
               formations={formations}
-              selectedTeam={selectedTeam === 'all' ? 'Cavaliers' : selectedTeam}
+              selectedTeam={selectedTeam === 'all' ? (ownTeams[0]?.name || 'Cavaliers') : selectedTeam}
+              players={players}
             />
           </div>
         </div>
