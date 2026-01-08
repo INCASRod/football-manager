@@ -599,11 +599,22 @@ const Formation3D = ({ players, team, formations, setFormations, isAdmin = true,
     const newFormations = { ...formations }
     const formation = newFormations[team]
 
+    // Ensure subs array exists and has 5 slots
+    if (!formation.subs || formation.subs.length < 5) {
+      formation.subs = [
+        formation.subs?.[0] || null,
+        formation.subs?.[1] || null,
+        formation.subs?.[2] || null,
+        formation.subs?.[3] || null,
+        formation.subs?.[4] || null
+      ]
+    }
+
     const findPlayerLocation = (playerName) => {
-      for (const [pos, name] of Object.entries(formation.starters)) {
+      for (const [pos, name] of Object.entries(formation.starters || {})) {
         if (name === playerName) return { type: 'position', id: pos }
       }
-      const subIdx = formation.subs.indexOf(playerName)
+      const subIdx = (formation.subs || []).indexOf(playerName)
       if (subIdx !== -1) return { type: 'sub', index: subIdx }
       return null
     }
@@ -714,8 +725,8 @@ const Formation3D = ({ players, team, formations, setFormations, isAdmin = true,
             </div>
           </div>
           <div className="grid grid-cols-5 gap-2">
-            {teamFormation.subs.map((sub, idx) => (
-              <SubSlot key={idx} index={idx} player={sub} players={players} isOver={overDroppable === `sub-${idx}`} />
+            {[0, 1, 2, 3, 4].map((idx) => (
+              <SubSlot key={idx} index={idx} player={teamFormation.subs?.[idx] || null} players={players} isOver={overDroppable === `sub-${idx}`} />
             ))}
           </div>
         </div>

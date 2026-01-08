@@ -304,9 +304,10 @@ const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
   const formationKey = teamFormation?.system || '4-4-2'
   const formationData = FORMATIONS[formationKey] || FORMATIONS['4-4-2']
 
-  // Helper to get player by ID
-  const getPlayer = (playerId) => {
-    return players.find(p => p.id === playerId)
+  // Helper to get player by name (formations store player names, not IDs)
+  const getPlayer = (playerName) => {
+    if (!playerName) return null
+    return players.find(p => p.name === playerName)
   }
 
   // Helper to get first name or short name
@@ -317,9 +318,10 @@ const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
     return names[0].slice(0, 8)
   }
 
-  // Get subs list
+  // Get subs list (filter out null/empty values)
   const subs = (teamFormation?.subs || [])
-    .map(playerId => getPlayer(playerId))
+    .filter(name => name) // Remove null/empty
+    .map(playerName => getPlayer(playerName))
     .filter(Boolean)
 
   const filledPositions = Object.values(teamFormation?.starters || {}).filter(Boolean).length
@@ -390,8 +392,8 @@ const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
 
         {/* Player Positions */}
         {formationData.positions.map((pos) => {
-          const playerId = teamFormation?.starters?.[pos.id]
-          const player = playerId ? getPlayer(playerId) : null
+          const playerName = teamFormation?.starters?.[pos.id]
+          const player = playerName ? getPlayer(playerName) : null
           const hasPlayer = !!player
 
           return (
