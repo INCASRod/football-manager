@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+/* Custom select dropdown styling */
+select {
+  cursor: pointer;
+}
+
+select option {
+  background-color: #1E2329;
+  color: #FFFFFF;
+  padding: 8px 12px;
+}
+
+select option:hover,
+select option:focus,
+select option:checked {
+  background-color: #FFC81B !important;
+  color: #1E2329 !important;
+}
+
+/* Firefox specific - supports option styling better */
+@-moz-document url-prefix() {
+  select option:hover {
+    background-color: #FFC81B !important;
+    color: #1E2329 !important;
+  }
+}
+
+/* Webkit scrollbar for dropdowns */
+select::-webkit-scrollbar {
+  width: 8px;
+}
+
+select::-webkit-scrollbar-track {
+  background: #1E2329;
+}
+
+select::-webkit-scrollbar-thumb {
+  background: #3A4149;
+  border-radius: 4px;
+}
+
+select::-webkit-scrollbar-thumb:hover {
+  background: #FFC81B;
+}

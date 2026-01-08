@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir \"C:\\\\football-manager\")",
+      "Bash(npm install:*)",
+      "WebFetch(domain:api.github.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(npm run dev:*)",
+      "Bash(cat:*)",
+      "WebFetch(domain:cdpn.io)",
+      "Bash(dir \"C:\\\\football-manager\\\\src\")",
+      "Bash(dir:*)",
+      "mcp__ide__getDiagnostics"
+    ]
+  }
+}
