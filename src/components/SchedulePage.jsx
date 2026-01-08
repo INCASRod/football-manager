@@ -168,11 +168,16 @@ const SchedulePage = ({
 
   // Get team players for a match (only from own teams)
   const getTeamPlayers = (match) => {
+    // If no own teams configured, show all players
+    if (ownTeamNames.length === 0) {
+      return players
+    }
+
     if (!selectedTeam || selectedTeam === 'all') {
-      // Show players from all own teams
+      // Show players from all own teams (or all players if no team filter)
       return players.filter(p => ownTeamNames.includes(p.team) || p.flex)
     }
-    return players.filter(p => p.team === selectedTeam || p.preferredTeam === selectedTeam || p.flex)
+    return players.filter(p => p.team === selectedTeam || p.preferred === selectedTeam || p.flex)
   }
 
   // Get availability stats for a match
@@ -351,102 +356,44 @@ const SchedulePage = ({
         {/* Expanded Availability Section */}
         {isExpanded && (
           <div className="border-t px-4 py-4" style={{ borderColor: theme.colors.border, backgroundColor: theme.colors.background }}>
-            {/* User's own availability (if they have a player) */}
-            {currentUserPlayer && !isPast && (
-              <div className="mb-4 p-3 rounded" style={{ backgroundColor: theme.colors.cardBg, border: `1px solid ${theme.colors.yellow}40` }}>
-                <div className="flex items-center justify-between">
-                  <span className="font-medium" style={{ color: theme.colors.textPrimary }}>
-                    {currentUserPlayer.name}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleSetAvailability(match.id, currentUserPlayer.id, 'available')}
-                      className={`flex items-center gap-1.5 px-3 py-2 rounded font-medium text-sm transition-all ${
-                        myAvailability === 'available' ? '' : 'opacity-60 hover:opacity-100'
-                      }`}
-                      style={{
-                        backgroundColor: myAvailability === 'available' ? theme.colors.available : theme.colors.cardBg,
-                        color: myAvailability === 'available' ? 'white' : theme.colors.textSecondary
-                      }}
-                    >
-                      <Check className="w-4 h-4" />
-                      Available
-                    </button>
-                    <button
-                      onClick={() => handleSetAvailability(match.id, currentUserPlayer.id, 'unavailable')}
-                      className={`flex items-center gap-1.5 px-3 py-2 rounded font-medium text-sm transition-all ${
-                        myAvailability === 'unavailable' ? '' : 'opacity-60 hover:opacity-100'
-                      }`}
-                      style={{
-                        backgroundColor: myAvailability === 'unavailable' ? theme.colors.unavailable : theme.colors.cardBg,
-                        color: myAvailability === 'unavailable' ? 'white' : theme.colors.textSecondary
-                      }}
-                    >
-                      <X className="w-4 h-4" />
-                      Unavailable
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* All players grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2">
-              {teamPlayers.filter(p => p.id !== currentUserPlayer?.id).map(player => {
+            {/* All players grid - anyone can edit any player (trust-based) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+              {teamPlayers.map(player => {
                 const availability = match.availability?.[player.id]
-                const canEdit = isAdmin
 
                 return (
                   <div
                     key={player.id}
-                    className="p-2 rounded flex items-center justify-between gap-2"
+                    className="p-3 rounded"
                     style={{ backgroundColor: theme.colors.cardBg }}
                   >
-                    <span className="text-sm truncate" style={{ color: theme.colors.textPrimary }}>
-                      {player.name.split(' ')[0]}
-                    </span>
-                    {canEdit ? (
-                      <div className="flex gap-1 shrink-0">
-                        <button
-                          onClick={() => handleSetAvailability(match.id, player.id, 'available')}
-                          className="p-1.5 rounded flex items-center justify-center transition-colors"
-                          style={{
-                            backgroundColor: availability === 'available' ? theme.colors.available : 'rgba(255,255,255,0.1)',
-                            color: availability === 'available' ? 'white' : theme.colors.textMuted
-                          }}
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleSetAvailability(match.id, player.id, 'unavailable')}
-                          className="p-1.5 rounded flex items-center justify-center transition-colors"
-                          style={{
-                            backgroundColor: availability === 'unavailable' ? theme.colors.unavailable : 'rgba(255,255,255,0.1)',
-                            color: availability === 'unavailable' ? 'white' : theme.colors.textMuted
-                          }}
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <div
-                        className="px-2 py-1 rounded text-xs font-medium shrink-0"
+                    {/* Player Name */}
+                    <p className="text-sm font-medium mb-2 truncate" style={{ color: theme.colors.textPrimary }}>
+                      {player.name}
+                    </p>
+                    {/* Availability Buttons */}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleSetAvailability(match.id, player.id, 'available')}
+                        className="flex-1 py-2 rounded flex items-center justify-center gap-1.5 transition-all text-sm font-medium"
                         style={{
-                          backgroundColor: availability === 'available'
-                            ? `${theme.colors.available}20`
-                            : availability === 'unavailable'
-                              ? `${theme.colors.unavailable}20`
-                              : 'rgba(255,255,255,0.05)',
-                          color: availability === 'available'
-                            ? theme.colors.available
-                            : availability === 'unavailable'
-                              ? theme.colors.unavailable
-                              : theme.colors.textMuted
+                          backgroundColor: availability === 'available' ? theme.colors.available : 'rgba(255,255,255,0.1)',
+                          color: availability === 'available' ? 'white' : theme.colors.textMuted
                         }}
                       >
-                        {availability === 'available' ? 'Yes' : availability === 'unavailable' ? 'No' : '?'}
-                      </div>
-                    )}
+                        <Check className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleSetAvailability(match.id, player.id, 'unavailable')}
+                        className="flex-1 py-2 rounded flex items-center justify-center gap-1.5 transition-all text-sm font-medium"
+                        style={{
+                          backgroundColor: availability === 'unavailable' ? theme.colors.unavailable : 'rgba(255,255,255,0.1)',
+                          color: availability === 'unavailable' ? 'white' : theme.colors.textMuted
+                        }}
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 )
               })}
@@ -454,7 +401,7 @@ const SchedulePage = ({
 
             {teamPlayers.length === 0 && (
               <p className="text-center py-4" style={{ color: theme.colors.textMuted }}>
-                No players found for this team
+                No players found. Add players in the Roster page first.
               </p>
             )}
           </div>
