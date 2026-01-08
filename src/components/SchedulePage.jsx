@@ -1,8 +1,7 @@
 import { useState, useMemo } from 'react'
 import { ChevronLeft, ChevronRight, Plus, Trash2, Check, X, Calendar, Clock, MapPin, Edit2, Users, ChevronDown, ChevronUp } from 'lucide-react'
 import { theme } from '../theme'
-import { getSessionId, isOwnPlayer } from '../lib/session'
-import { Avatar } from './AvatarUpload'
+import { getSessionId } from '../lib/session'
 
 const SchedulePage = ({
   matches = [],
@@ -162,10 +161,16 @@ const SchedulePage = ({
     }
   }
 
-  // Get team players for a match
+  // Get own team names
+  const ownTeamNames = useMemo(() => {
+    return teams.filter(t => t.isOwnTeam).map(t => t.name)
+  }, [teams])
+
+  // Get team players for a match (only from own teams)
   const getTeamPlayers = (match) => {
     if (!selectedTeam || selectedTeam === 'all') {
-      return players
+      // Show players from all own teams
+      return players.filter(p => ownTeamNames.includes(p.team) || p.flex)
     }
     return players.filter(p => p.team === selectedTeam || p.preferredTeam === selectedTeam || p.flex)
   }
@@ -350,12 +355,9 @@ const SchedulePage = ({
             {currentUserPlayer && !isPast && (
               <div className="mb-4 p-3 rounded" style={{ backgroundColor: theme.colors.cardBg, border: `1px solid ${theme.colors.yellow}40` }}>
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Avatar url={currentUserPlayer.avatarUrl} name={currentUserPlayer.name} size="sm" />
-                    <span className="font-medium" style={{ color: theme.colors.textPrimary }}>
-                      {currentUserPlayer.name}
-                    </span>
-                  </div>
+                  <span className="font-medium" style={{ color: theme.colors.textPrimary }}>
+                    {currentUserPlayer.name}
+                  </span>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => handleSetAvailability(match.id, currentUserPlayer.id, 'available')}
@@ -389,7 +391,7 @@ const SchedulePage = ({
             )}
 
             {/* All players grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2">
               {teamPlayers.filter(p => p.id !== currentUserPlayer?.id).map(player => {
                 const availability = match.availability?.[player.id]
                 const canEdit = isAdmin
@@ -397,41 +399,38 @@ const SchedulePage = ({
                 return (
                   <div
                     key={player.id}
-                    className="p-3 rounded"
+                    className="p-2 rounded flex items-center justify-between gap-2"
                     style={{ backgroundColor: theme.colors.cardBg }}
                   >
-                    <div className="flex items-center gap-2 mb-2">
-                      <Avatar url={player.avatarUrl} name={player.name} size="xs" />
-                      <span className="text-sm truncate" style={{ color: theme.colors.textPrimary }}>
-                        {player.name.split(' ')[0]}
-                      </span>
-                    </div>
+                    <span className="text-sm truncate" style={{ color: theme.colors.textPrimary }}>
+                      {player.name.split(' ')[0]}
+                    </span>
                     {canEdit ? (
-                      <div className="flex gap-1">
+                      <div className="flex gap-1 shrink-0">
                         <button
                           onClick={() => handleSetAvailability(match.id, player.id, 'available')}
-                          className="flex-1 py-1.5 rounded flex items-center justify-center transition-colors"
+                          className="p-1.5 rounded flex items-center justify-center transition-colors"
                           style={{
                             backgroundColor: availability === 'available' ? theme.colors.available : 'rgba(255,255,255,0.1)',
                             color: availability === 'available' ? 'white' : theme.colors.textMuted
                           }}
                         >
-                          <Check className="w-4 h-4" />
+                          <Check className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => handleSetAvailability(match.id, player.id, 'unavailable')}
-                          className="flex-1 py-1.5 rounded flex items-center justify-center transition-colors"
+                          className="p-1.5 rounded flex items-center justify-center transition-colors"
                           style={{
                             backgroundColor: availability === 'unavailable' ? theme.colors.unavailable : 'rgba(255,255,255,0.1)',
                             color: availability === 'unavailable' ? 'white' : theme.colors.textMuted
                           }}
                         >
-                          <X className="w-4 h-4" />
+                          <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     ) : (
                       <div
-                        className="py-1.5 rounded text-center text-xs font-medium"
+                        className="px-2 py-1 rounded text-xs font-medium shrink-0"
                         style={{
                           backgroundColor: availability === 'available'
                             ? `${theme.colors.available}20`
@@ -445,7 +444,7 @@ const SchedulePage = ({
                               : theme.colors.textMuted
                         }}
                       >
-                        {availability === 'available' ? 'Available' : availability === 'unavailable' ? 'Unavailable' : 'Pending'}
+                        {availability === 'available' ? 'Yes' : availability === 'unavailable' ? 'No' : '?'}
                       </div>
                     )}
                   </div>
@@ -768,7 +767,7 @@ const SchedulePage = ({
               style={{ backgroundColor: theme.colors.cardBg, color: theme.colors.textPrimary, border: `1px solid ${theme.colors.border}` }}
             >
               <option value="all">All Teams</option>
-              {teams.map(team => (
+              {teams.filter(t => t.isOwnTeam).map(team => (
                 <option key={team.id} value={team.name}>{team.name}</option>
               ))}
             </select>
