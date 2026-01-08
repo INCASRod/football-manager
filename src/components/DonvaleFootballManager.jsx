@@ -191,6 +191,12 @@ const DonvaleFootballManager = () => {
                   team={selectedTeam}
                   formations={formations}
                   setFormations={setFormations}
+                  isAdmin={isAdmin}
+                  onConfirm={() => {
+                    // Formation is already being saved via setFormations
+                    // Show confirmation feedback
+                    alert(`Formation for ${selectedTeam} saved!`)
+                  }}
                 />
               ) : (
                 <div className="rounded p-8 text-center" style={{ backgroundColor: theme.colors.cardBg }}>

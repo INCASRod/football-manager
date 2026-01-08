@@ -132,6 +132,24 @@ export function useMatches() {
       .single()
 
     if (error) throw error
+
+    // Immediately update local state
+    const newMatch = {
+      id: data.id,
+      title: data.title,
+      homeTeam: matchData.homeTeam,
+      homeTeamId: homeTeam?.id,
+      homeTeamLogo: homeTeam?.logoUrl,
+      awayTeam: matchData.awayTeam,
+      awayTeamId: awayTeam?.id,
+      awayTeamLogo: awayTeam?.logoUrl,
+      date: data.date,
+      time: data.time,
+      venue: data.venue,
+      availability: {}
+    }
+    setMatches(prev => [...prev, newMatch])
+
     return data
   }, [])
 
@@ -215,6 +233,18 @@ export function useMatches() {
       return
     }
 
+    // Immediately update local state
+    setMatches(prev => prev.map(m => {
+      if (m.id !== matchId) return m
+      return {
+        ...m,
+        availability: {
+          ...m.availability,
+          [playerId]: status
+        }
+      }
+    }))
+
     if (status === undefined || status === null) {
       // Delete availability record
       const { error } = await supabase
@@ -223,7 +253,12 @@ export function useMatches() {
         .eq('match_id', matchId)
         .eq('player_id', playerId)
 
-      if (error) throw error
+      if (error) {
+        // Revert on error
+        const updated = await fetchMatches()
+        setMatches(updated)
+        throw error
+      }
     } else {
       // Upsert availability
       const { error } = await supabase
@@ -236,9 +271,14 @@ export function useMatches() {
           onConflict: 'match_id,player_id'
         })
 
-      if (error) throw error
+      if (error) {
+        // Revert on error
+        const updated = await fetchMatches()
+        setMatches(updated)
+        throw error
+      }
     }
-  }, [])
+  }, [fetchMatches])
 
   return {
     matches,

@@ -305,15 +305,24 @@ const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
   const formationData = FORMATIONS[formationKey] || FORMATIONS['4-4-2']
 
   // Helper to get player by name (formations store player names, not IDs)
+  // Try exact match first, then trimmed match
   const getPlayer = (playerName) => {
     if (!playerName) return null
-    return players.find(p => p.name === playerName)
+    const trimmedName = playerName.trim()
+    // First try exact match
+    let player = players.find(p => p.name === playerName)
+    // If not found, try trimmed match
+    if (!player) {
+      player = players.find(p => p.name?.trim() === trimmedName)
+    }
+    return player
   }
 
-  // Helper to get first name or short name
-  const getShortName = (player) => {
-    if (!player?.name) return ''
-    const names = player.name.split(' ')
+  // Helper to get first name or short name - directly from the stored name
+  const getShortName = (playerOrName) => {
+    const name = typeof playerOrName === 'string' ? playerOrName : playerOrName?.name
+    if (!name) return ''
+    const names = name.trim().split(' ')
     // Return first name, max 8 chars
     return names[0].slice(0, 8)
   }
@@ -321,9 +330,8 @@ const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
   // Get subs list (filter out null/empty values)
   const subs = (teamFormation?.subs || [])
     .filter(name => name) // Remove null/empty
-    .map(playerName => getPlayer(playerName))
-    .filter(Boolean)
 
+  // Count filled positions (starters with a name assigned)
   const filledPositions = Object.values(teamFormation?.starters || {}).filter(Boolean).length
 
   return (
@@ -393,8 +401,7 @@ const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
         {/* Player Positions */}
         {formationData.positions.map((pos) => {
           const playerName = teamFormation?.starters?.[pos.id]
-          const player = playerName ? getPlayer(playerName) : null
-          const hasPlayer = !!player
+          const hasPlayer = !!playerName
 
           return (
             <div
@@ -420,7 +427,7 @@ const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
               >
                 {hasPlayer ? '' : pos.id.replace(/[0-9]/g, '')}
               </div>
-              {/* Player name label */}
+              {/* Player name label - show name directly from formation data */}
               {hasPlayer && (
                 <span
                   className="text-[8px] font-semibold mt-0.5 px-1 rounded whitespace-nowrap"
@@ -429,7 +436,7 @@ const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
                     color: theme.colors.white
                   }}
                 >
-                  {getShortName(player)}
+                  {getShortName(playerName)}
                 </span>
               )}
             </div>
@@ -451,16 +458,16 @@ const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
             Substitutes ({subs.length})
           </h4>
           <div className="flex flex-wrap gap-1.5">
-            {subs.map((player, idx) => (
+            {subs.map((subName, idx) => (
               <span
-                key={player.id || idx}
+                key={idx}
                 className="px-2 py-1 rounded text-xs font-medium"
                 style={{
                   backgroundColor: 'rgba(255, 200, 27, 0.2)',
                   color: theme.colors.yellow
                 }}
               >
-                {getShortName(player)}
+                {getShortName(subName)}
               </span>
             ))}
           </div>
