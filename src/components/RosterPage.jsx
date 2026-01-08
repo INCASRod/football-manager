@@ -57,12 +57,11 @@ const formatMatchDate = (dateString) => {
   return `${dayName} ${getOrdinal(dayNum)} ${year}`
 }
 
-// Upcoming Game Card Component
-const UpcomingGameCard = ({ match }) => {
-  // Use new Supabase data structure (homeTeam, awayTeam direct fields)
-  const homeTeam = match.homeTeam || 'TBD'
-  const awayTeam = match.awayTeam || 'TBD'
-  const isHome = match.venue === 'Home'
+// Team Logo Component
+const TeamLogo = ({ team, teams, size = 'md' }) => {
+  const teamData = teams.find(t => t.name === team)
+  const sizeClasses = size === 'sm' ? 'w-8 h-8' : size === 'lg' ? 'w-16 h-16' : 'w-12 h-12'
+  const logoUrl = teamData?.logoUrl || teamData?.logo_url
 
   // Helper to get initials safely
   const getInitials = (name) => {
@@ -70,14 +69,45 @@ const UpcomingGameCard = ({ match }) => {
     return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
   }
 
+  if (logoUrl) {
+    return (
+      <div
+        className={`${sizeClasses} rounded-lg flex items-center justify-center overflow-hidden p-1`}
+        style={{ backgroundColor: theme.colors.cardBg }}
+      >
+        <img src={logoUrl} alt={team} className="max-w-full max-h-full object-contain" />
+      </div>
+    )
+  }
+
+  // Fallback to initials
   return (
     <div
-      className="rounded p-4 mb-3"
+      className={`${sizeClasses} rounded-lg flex items-center justify-center`}
+      style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
+    >
+      <span className="text-white text-sm font-bold">
+        {getInitials(team)}
+      </span>
+    </div>
+  )
+}
+
+// Upcoming Game Card Component
+const UpcomingGameCard = ({ match, teams = [] }) => {
+  // Use new Supabase data structure (homeTeam, awayTeam direct fields)
+  const homeTeam = match.homeTeam || 'TBD'
+  const awayTeam = match.awayTeam || 'TBD'
+  const isHome = match.venue === 'Home'
+
+  return (
+    <div
+      className="rounded p-5 mb-4"
       style={{ backgroundColor: theme.colors.cardBg }}
     >
       {/* Date Badge */}
       <div
-        className="inline-block px-3 py-1 rounded-full text-xs font-medium mb-3"
+        className="inline-block px-3 py-1.5 rounded-full text-sm font-medium mb-4"
         style={{
           backgroundColor: 'rgba(127, 250, 3, 0.2)',
           color: theme.colors.green
@@ -90,17 +120,10 @@ const UpcomingGameCard = ({ match }) => {
       <div className="flex items-center justify-between">
         {/* Home Team */}
         <div className="flex flex-col items-center flex-1">
-          <div
-            className="w-10 h-10 rounded-full flex items-center justify-center mb-2"
-            style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-          >
-            <span className="text-white text-xs font-bold">
-              {getInitials(homeTeam)}
-            </span>
-          </div>
-          <span className="text-white text-xs font-medium text-center">{homeTeam}</span>
+          <TeamLogo team={homeTeam} teams={teams} size="md" />
+          <span className="text-white text-sm font-semibold text-center mt-2">{homeTeam}</span>
           <span
-            className="text-xs mt-1 px-2 py-0.5 rounded"
+            className="text-xs mt-1.5 px-2.5 py-1 rounded font-medium"
             style={{
               backgroundColor: isHome ? 'rgba(127, 250, 3, 0.2)' : 'rgba(255, 255, 255, 0.1)',
               color: isHome ? theme.colors.green : theme.colors.textSecondary
@@ -112,22 +135,15 @@ const UpcomingGameCard = ({ match }) => {
 
         {/* VS */}
         <div className="px-4">
-          <span className="text-white/50 text-sm font-bold">VS</span>
+          <span className="text-white/50 text-base font-bold">VS</span>
         </div>
 
         {/* Away Team */}
         <div className="flex flex-col items-center flex-1">
-          <div
-            className="w-10 h-10 rounded-full flex items-center justify-center mb-2"
-            style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-          >
-            <span className="text-white text-xs font-bold">
-              {getInitials(awayTeam)}
-            </span>
-          </div>
-          <span className="text-white text-xs font-medium text-center">{awayTeam}</span>
+          <TeamLogo team={awayTeam} teams={teams} size="md" />
+          <span className="text-white text-sm font-semibold text-center mt-2">{awayTeam}</span>
           <span
-            className="text-xs mt-1 px-2 py-0.5 rounded"
+            className="text-xs mt-1.5 px-2.5 py-1 rounded font-medium"
             style={{
               backgroundColor: !isHome ? 'rgba(127, 250, 3, 0.2)' : 'rgba(255, 255, 255, 0.1)',
               color: !isHome ? theme.colors.green : theme.colors.textSecondary
@@ -140,10 +156,10 @@ const UpcomingGameCard = ({ match }) => {
 
       {/* Venue & Time */}
       {(match.venue || match.time) && (
-        <div className="flex items-center justify-center mt-3 gap-2">
+        <div className="flex items-center justify-center mt-4 gap-3">
           {match.venue && (
             <span
-              className="text-xs px-2 py-0.5 rounded"
+              className="text-sm px-3 py-1 rounded font-medium"
               style={{
                 backgroundColor: match.venue === 'Home' ? 'rgba(127, 250, 3, 0.2)' : 'rgba(255, 255, 255, 0.1)',
                 color: match.venue === 'Home' ? theme.colors.green : theme.colors.textSecondary
@@ -153,7 +169,7 @@ const UpcomingGameCard = ({ match }) => {
             </span>
           )}
           {match.time && (
-            <span className="text-xs" style={{ color: theme.colors.textSecondary }}>
+            <span className="text-sm" style={{ color: theme.colors.textSecondary }}>
               {match.time}
             </span>
           )}
@@ -190,7 +206,7 @@ const PlayerCard = ({ player, isAdmin, canEdit, onEdit, onDelete }) => {
 
         {/* Player Info */}
         <div className="flex-1 min-w-0">
-          <p className="text-white font-semibold text-sm truncate">{player.name}</p>
+          <p className="text-white font-semibold text-base truncate">{player.name}</p>
 
           {/* Badges */}
           <div className="flex flex-wrap gap-1.5 mt-2">
@@ -293,7 +309,7 @@ const FormationPreview = ({ formations, selectedTeam }) => {
       className="rounded p-4"
       style={{ backgroundColor: theme.colors.cardBg }}
     >
-      <h3 className="text-white font-semibold text-sm mb-3">Formation Preview</h3>
+      <h3 className="text-white font-medium text-base mb-3">Formation Preview</h3>
       <div className="text-center mb-2">
         <span
           className="text-lg font-bold"
@@ -532,10 +548,10 @@ const RosterPage = ({
 
           {/* LEFT SECTION - Upcoming Games */}
           <div className="lg:col-span-3">
-            <h2 className="text-white font-bold text-lg mb-4">Upcoming Game</h2>
+            <h2 className="text-white font-bold text-xl mb-4">Upcoming Game</h2>
             {upcomingMatches.length > 0 ? (
               upcomingMatches.map(match => (
-                <UpcomingGameCard key={match.id} match={match} />
+                <UpcomingGameCard key={match.id} match={match} teams={teams} />
               ))
             ) : (
               <div
@@ -554,7 +570,7 @@ const RosterPage = ({
             {/* Header */}
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
-                <h2 className="text-white font-bold text-lg">Player Roster</h2>
+                <h2 className="text-white font-bold text-xl">Player Roster</h2>
                 <select
                   value={selectedTeam || 'all'}
                   onChange={(e) => setSelectedTeam(e.target.value === 'all' ? null : e.target.value)}
@@ -651,7 +667,7 @@ const RosterPage = ({
 
           {/* RIGHT SECTION - Formation Preview */}
           <div className="lg:col-span-3">
-            <h2 className="text-white font-bold text-lg mb-4">Formation</h2>
+            <h2 className="text-white font-bold text-xl mb-4">Formation</h2>
             <FormationPreview
               formations={formations}
               selectedTeam={selectedTeam === 'all' ? 'Cavaliers' : selectedTeam}

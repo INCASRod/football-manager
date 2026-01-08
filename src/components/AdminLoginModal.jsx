@@ -1,32 +1,102 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useAdmin } from '../context/AdminContext';
 
 export default function AdminLoginModal({ isOpen, onClose }) {
-  const [pin, setPin] = useState('');
+  const [digits, setDigits] = useState(['', '', '', '']);
   const [error, setError] = useState('');
   const { login } = useAdmin();
+  const inputRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
+
+  // Focus first input when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setTimeout(() => inputRefs[0].current?.focus(), 100);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleNumberClick = (num) => {
-    if (pin.length < 4) {
-      const newPin = pin + num;
-      setPin(newPin);
-      setError('');
+  const handleDigitChange = (index, value) => {
+    // Only accept single digit
+    const digit = value.replace(/\D/g, '').slice(-1);
+
+    const newDigits = [...digits];
+    newDigits[index] = digit;
+    setDigits(newDigits);
+    setError('');
+
+    // Auto-focus next input if digit was entered
+    if (digit && index < 3) {
+      inputRefs[index + 1].current?.focus();
+    }
+
+    // Auto-submit if all 4 digits are entered
+    if (digit && index === 3 && newDigits.every(d => d !== '')) {
+      const pin = newDigits.join('');
+      const success = login(pin);
+      if (success) {
+        setDigits(['', '', '', '']);
+        setError('');
+        onClose();
+      } else {
+        setError('Incorrect PIN');
+        setDigits(['', '', '', '']);
+        inputRefs[0].current?.focus();
+      }
     }
   };
 
-  const handleBackspace = () => {
-    setPin(pin.slice(0, -1));
-    setError('');
+  const handleKeyDown = (index, e) => {
+    // Handle backspace - move to previous input if current is empty
+    if (e.key === 'Backspace' && !digits[index] && index > 0) {
+      inputRefs[index - 1].current?.focus();
+    }
+    // Handle arrow keys
+    if (e.key === 'ArrowLeft' && index > 0) {
+      inputRefs[index - 1].current?.focus();
+    }
+    if (e.key === 'ArrowRight' && index < 3) {
+      inputRefs[index + 1].current?.focus();
+    }
+    // Handle Enter key to submit
+    if (e.key === 'Enter') {
+      handleSubmit();
+    }
   };
 
-  const handleClear = () => {
-    setPin('');
-    setError('');
+  const handlePaste = (e) => {
+    e.preventDefault();
+    const pastedData = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 4);
+    if (pastedData) {
+      const newDigits = ['', '', '', ''];
+      for (let i = 0; i < pastedData.length; i++) {
+        newDigits[i] = pastedData[i];
+      }
+      setDigits(newDigits);
+      setError('');
+
+      // Focus appropriate input
+      if (pastedData.length < 4) {
+        inputRefs[pastedData.length].current?.focus();
+      } else {
+        // Auto-submit if 4 digits pasted
+        const pin = newDigits.join('');
+        const success = login(pin);
+        if (success) {
+          setDigits(['', '', '', '']);
+          setError('');
+          onClose();
+        } else {
+          setError('Incorrect PIN');
+          setDigits(['', '', '', '']);
+          inputRefs[0].current?.focus();
+        }
+      }
+    }
   };
 
   const handleSubmit = () => {
+    const pin = digits.join('');
     if (pin.length !== 4) {
       setError('Please enter a 4-digit PIN');
       return;
@@ -34,29 +104,23 @@ export default function AdminLoginModal({ isOpen, onClose }) {
 
     const success = login(pin);
     if (success) {
-      setPin('');
+      setDigits(['', '', '', '']);
       setError('');
       onClose();
     } else {
       setError('Incorrect PIN');
-      setPin('');
+      setDigits(['', '', '', '']);
+      inputRefs[0].current?.focus();
     }
   };
 
   const handleBackdropClick = (e) => {
     if (e.target === e.currentTarget) {
-      setPin('');
+      setDigits(['', '', '', '']);
       setError('');
       onClose();
     }
   };
-
-  const numberButtons = [
-    [1, 2, 3],
-    [4, 5, 6],
-    [7, 8, 9],
-    ['C', 0, '<']
-  ];
 
   return (
     <div
@@ -68,26 +132,38 @@ export default function AdminLoginModal({ isOpen, onClose }) {
         style={{ backgroundColor: '#1E2329' }}
       >
         <h2
-          className="mb-6 text-center text-2xl font-bold"
+          className="mb-2 text-center text-2xl font-bold"
           style={{ color: '#FFC81B' }}
         >
           Admin Login
         </h2>
 
-        {/* PIN Display */}
+        <p className="mb-6 text-center text-sm" style={{ color: '#8A9199' }}>
+          Enter your 4-digit PIN
+        </p>
+
+        {/* PIN Input Boxes */}
         <div className="mb-6 flex justify-center gap-3">
           {[0, 1, 2, 3].map((index) => (
-            <div
+            <input
               key={index}
-              className="flex h-14 w-14 items-center justify-center rounded border-2 text-2xl font-bold"
+              ref={inputRefs[index]}
+              type="text"
+              inputMode="numeric"
+              maxLength={1}
+              value={digits[index]}
+              onChange={(e) => handleDigitChange(index, e.target.value)}
+              onKeyDown={(e) => handleKeyDown(index, e)}
+              onPaste={handlePaste}
+              className="flex h-14 w-14 items-center justify-center rounded border-2 text-center text-2xl font-bold focus:outline-none transition-colors"
               style={{
-                borderColor: pin.length > index ? '#FFC81B' : '#3A4149',
+                borderColor: digits[index] ? '#FFC81B' : '#3A4149',
                 backgroundColor: '#2A3139',
-                color: '#FFFFFF'
+                color: '#FFFFFF',
+                caretColor: '#FFC81B'
               }}
-            >
-              {pin[index] ? '*' : ''}
-            </div>
+              onFocus={(e) => e.target.select()}
+            />
           ))}
         </div>
 
@@ -95,48 +171,6 @@ export default function AdminLoginModal({ isOpen, onClose }) {
         {error && (
           <p className="mb-4 text-center text-sm text-red-500">{error}</p>
         )}
-
-        {/* Number Pad */}
-        <div className="mb-6 grid gap-3">
-          {numberButtons.map((row, rowIndex) => (
-            <div key={rowIndex} className="flex justify-center gap-3">
-              {row.map((item) => (
-                <button
-                  key={item}
-                  onClick={() => {
-                    if (item === 'C') handleClear();
-                    else if (item === '<') handleBackspace();
-                    else handleNumberClick(item);
-                  }}
-                  className="flex h-14 w-14 items-center justify-center rounded text-xl font-semibold transition-all hover:scale-105 active:scale-95"
-                  style={{
-                    backgroundColor: item === 'C' || item === '<' ? '#3A4149' : '#2A3139',
-                    color: item === 'C' || item === '<' ? '#FFC81B' : '#FFFFFF'
-                  }}
-                >
-                  {item === '<' ? (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-6 w-6"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z"
-                      />
-                    </svg>
-                  ) : (
-                    item
-                  )}
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
 
         {/* Submit Button */}
         <button
@@ -153,7 +187,7 @@ export default function AdminLoginModal({ isOpen, onClose }) {
         {/* Cancel Button */}
         <button
           onClick={() => {
-            setPin('');
+            setDigits(['', '', '', '']);
             setError('');
             onClose();
           }}
