@@ -6,6 +6,7 @@ import { usePlayers } from '../hooks/usePlayers'
 import { useTeams } from '../hooks/useTeams'
 import { useMatches } from '../hooks/useMatches'
 import { useFormations } from '../hooks/useFormations'
+import { useClubSettings } from '../hooks/useClubSettings'
 import Sidebar from './Sidebar'
 import RosterPage from './RosterPage'
 import SchedulePage from './SchedulePage'
@@ -17,6 +18,7 @@ const DonvaleFootballManager = () => {
   const { isAdmin, logout } = useAdmin()
   const [activePage, setActivePage] = useState('roster')
   const [selectedTeam, setSelectedTeam] = useState(null)
+  const [selectedMatchId, setSelectedMatchId] = useState(null)
   const [showLoginModal, setShowLoginModal] = useState(false)
 
   // Use Supabase hooks for data
@@ -44,7 +46,8 @@ const DonvaleFootballManager = () => {
     addMatch,
     updateMatch,
     deleteMatch,
-    setAvailability
+    setAvailability,
+    setMatchFormation
   } = useMatches()
 
   const {
@@ -52,6 +55,11 @@ const DonvaleFootballManager = () => {
     loading: formationsLoading,
     setFormations
   } = useFormations()
+
+  const {
+    club,
+    updateClub
+  } = useClubSettings()
 
   const isLoading = playersLoading || teamsLoading || matchesLoading || formationsLoading
 
@@ -120,10 +128,16 @@ const DonvaleFootballManager = () => {
             ownTeams={ownTeams}
             selectedTeam={selectedTeam}
             setSelectedTeam={setSelectedTeam}
+            selectedMatchId={selectedMatchId}
+            setSelectedMatchId={setSelectedMatchId}
             isAdmin={isAdmin}
             onAddPlayer={handleAddPlayer}
             onUpdatePlayer={handleUpdatePlayer}
             onDeletePlayer={handleDeletePlayer}
+            onEditFormation={(matchId) => {
+              setSelectedMatchId(matchId)
+              setActivePage('formations')
+            }}
           />
         )
       case 'schedule':
@@ -150,63 +164,16 @@ const DonvaleFootballManager = () => {
         )
       case 'formations':
         return (
-          <div
-            className="min-h-screen p-6"
-            style={{ backgroundColor: theme.colors.background }}
-          >
-            <div className="max-w-[1800px] mx-auto">
-              {/* Team Selector - Dynamic based on own teams */}
-              {ownTeams.length > 0 && (
-                <div className="flex gap-3 mb-6">
-                  {ownTeams.map((team, index) => {
-                    const colors = [theme.colors.blue, theme.colors.defence, theme.colors.purple, theme.colors.teal]
-                    const color = colors[index % colors.length]
-                    return (
-                      <button
-                        key={team.id}
-                        onClick={() => setSelectedTeam(team.name)}
-                        className="flex-1 py-3 rounded font-semibold transition-all flex items-center justify-center gap-2"
-                        style={{
-                          backgroundColor: selectedTeam === team.name ? color : theme.colors.cardBg,
-                          color: theme.colors.white,
-                          boxShadow: selectedTeam === team.name ? `0 4px 15px ${color}50` : 'none'
-                        }}
-                      >
-                        {team.logoUrl && (
-                          <div className="w-6 h-6 flex items-center justify-center">
-                            <img src={team.logoUrl} alt="" className="max-w-full max-h-full object-contain" />
-                          </div>
-                        )}
-                        {team.name}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-
-              {/* Formation Component */}
-              {selectedTeam ? (
-                <Formation3D
-                  players={players}
-                  team={selectedTeam}
-                  formations={formations}
-                  setFormations={setFormations}
-                  isAdmin={isAdmin}
-                  onConfirm={() => {
-                    // Formation is already being saved via setFormations
-                    // Show confirmation feedback
-                    alert(`Formation for ${selectedTeam} saved!`)
-                  }}
-                />
-              ) : (
-                <div className="rounded p-8 text-center" style={{ backgroundColor: theme.colors.cardBg }}>
-                  <p style={{ color: theme.colors.textSecondary }}>
-                    No teams configured. Add teams in the Admin Panel first.
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
+          <Formation3D
+            players={players}
+            matches={matches}
+            teams={teams}
+            ownTeams={ownTeams}
+            selectedMatchId={selectedMatchId}
+            setSelectedMatchId={setSelectedMatchId}
+            setMatchFormation={setMatchFormation}
+            isAdmin={isAdmin}
+          />
         )
       case 'admin':
         return (
@@ -216,6 +183,8 @@ const DonvaleFootballManager = () => {
             updateTeam={updateTeam}
             deleteTeam={deleteTeam}
             uploadTeamLogo={uploadTeamLogo}
+            club={club}
+            updateClub={updateClub}
           />
         )
       default:
@@ -247,6 +216,8 @@ const DonvaleFootballManager = () => {
         setActivePage={setActivePage}
         isAdmin={isAdmin}
         setIsAdmin={handleAdminToggle}
+        ownTeams={ownTeams}
+        club={club}
       />
 
       {/* Main Content - offset by sidebar width on desktop */}

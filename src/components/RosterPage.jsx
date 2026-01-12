@@ -1,8 +1,9 @@
-import { useState } from 'react'
-import { Plus, Edit2, Trash2, ChevronDown, UserPlus } from 'lucide-react'
-import { theme, getPositionColor } from '../theme'
+import { useState, useEffect } from 'react'
+import { Plus, Edit2, Trash2, UserPlus, ChevronLeft, ChevronRight, Settings, ChevronDown } from 'lucide-react'
+import { theme, getPositionColor } from '../theme' // theme needed for positions list
 import { isOwnPlayer } from '../lib/session'
 import AvatarUpload, { Avatar } from './AvatarUpload'
+import Dropdown from './Dropdown'
 
 // Formation definitions for the mini preview (reused positions)
 const FORMATIONS = {
@@ -38,12 +39,14 @@ const FORMATIONS = {
   }
 }
 
-// Format date to display format (e.g., "Wednesday 21st 2026")
+// Format date to display format (e.g., "Saturday 17th January 2026")
 const formatMatchDate = (dateString) => {
   if (!dateString) return ''
   const date = new Date(dateString)
   const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
   const dayName = days[date.getDay()]
+  const monthName = months[date.getMonth()]
   const dayNum = date.getDate()
   const year = date.getFullYear()
 
@@ -54,7 +57,17 @@ const formatMatchDate = (dateString) => {
     return n + (s[(v - 20) % 10] || s[v] || s[0])
   }
 
-  return `${dayName} ${getOrdinal(dayNum)} ${year}`
+  return `${dayName} ${getOrdinal(dayNum)} ${monthName} ${year}`
+}
+
+// Format time to 12hr format (e.g., "1:00 PM")
+const formatTime = (timeString) => {
+  if (!timeString) return ''
+  const [hours, minutes] = timeString.split(':')
+  const hour = parseInt(hours, 10)
+  const ampm = hour >= 12 ? 'PM' : 'AM'
+  const hour12 = hour % 12 || 12
+  return `${hour12}:${minutes} ${ampm}`
 }
 
 // Team Logo Component
@@ -71,10 +84,7 @@ const TeamLogo = ({ team, teams, size = 'md' }) => {
 
   if (logoUrl) {
     return (
-      <div
-        className={`${sizeClasses} rounded-lg flex items-center justify-center overflow-hidden p-1`}
-        style={{ backgroundColor: theme.colors.cardBg }}
-      >
+      <div className={`${sizeClasses} rounded-lg flex items-center justify-center overflow-hidden p-1 bg-card`}>
         <img src={logoUrl} alt={team} className="max-w-full max-h-full object-contain" />
       </div>
     )
@@ -82,13 +92,8 @@ const TeamLogo = ({ team, teams, size = 'md' }) => {
 
   // Fallback to initials
   return (
-    <div
-      className={`${sizeClasses} rounded-lg flex items-center justify-center`}
-      style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-    >
-      <span className="text-white text-sm font-bold">
-        {getInitials(team)}
-      </span>
+    <div className={`${sizeClasses} rounded-lg flex items-center justify-center bg-white/10`}>
+      <span className="text-white text-sm font-bold">{getInitials(team)}</span>
     </div>
   )
 }
@@ -101,18 +106,9 @@ const UpcomingGameCard = ({ match, teams = [] }) => {
   const isHome = match.venue === 'Home'
 
   return (
-    <div
-      className="rounded p-5 mb-4"
-      style={{ backgroundColor: theme.colors.cardBg }}
-    >
+    <div className="rounded p-5 mb-4 bg-card">
       {/* Date Badge */}
-      <div
-        className="inline-block px-3 py-1.5 rounded-full text-sm font-medium mb-4"
-        style={{
-          backgroundColor: 'rgba(127, 250, 3, 0.2)',
-          color: theme.colors.green
-        }}
-      >
+      <div className="inline-block px-3 py-1.5 rounded-full text-sm font-medium mb-4 bg-green/20 text-green">
         {formatMatchDate(match.date)}
       </div>
 
@@ -122,13 +118,7 @@ const UpcomingGameCard = ({ match, teams = [] }) => {
         <div className="flex flex-col items-center flex-1">
           <TeamLogo team={homeTeam} teams={teams} size="md" />
           <span className="text-white text-sm font-semibold text-center mt-2">{homeTeam}</span>
-          <span
-            className="text-xs mt-1.5 px-2.5 py-1 rounded font-medium"
-            style={{
-              backgroundColor: isHome ? 'rgba(127, 250, 3, 0.2)' : 'rgba(255, 255, 255, 0.1)',
-              color: isHome ? theme.colors.green : theme.colors.textSecondary
-            }}
-          >
+          <span className={`text-xs mt-1.5 px-2.5 py-1 rounded font-medium ${isHome ? 'bg-green/20 text-green' : 'bg-white/10 text-text-secondary'}`}>
             HOME
           </span>
         </div>
@@ -142,13 +132,7 @@ const UpcomingGameCard = ({ match, teams = [] }) => {
         <div className="flex flex-col items-center flex-1">
           <TeamLogo team={awayTeam} teams={teams} size="md" />
           <span className="text-white text-sm font-semibold text-center mt-2">{awayTeam}</span>
-          <span
-            className="text-xs mt-1.5 px-2.5 py-1 rounded font-medium"
-            style={{
-              backgroundColor: !isHome ? 'rgba(127, 250, 3, 0.2)' : 'rgba(255, 255, 255, 0.1)',
-              color: !isHome ? theme.colors.green : theme.colors.textSecondary
-            }}
-          >
+          <span className={`text-xs mt-1.5 px-2.5 py-1 rounded font-medium ${!isHome ? 'bg-green/20 text-green' : 'bg-white/10 text-text-secondary'}`}>
             AWAY
           </span>
         </div>
@@ -158,20 +142,12 @@ const UpcomingGameCard = ({ match, teams = [] }) => {
       {(match.venue || match.time) && (
         <div className="flex items-center justify-center mt-4 gap-3">
           {match.venue && (
-            <span
-              className="text-sm px-3 py-1 rounded font-medium"
-              style={{
-                backgroundColor: match.venue === 'Home' ? 'rgba(127, 250, 3, 0.2)' : 'rgba(255, 255, 255, 0.1)',
-                color: match.venue === 'Home' ? theme.colors.green : theme.colors.textSecondary
-              }}
-            >
+            <span className={`text-sm px-3 py-1 rounded font-medium ${match.venue === 'Home' ? 'bg-green/20 text-green' : 'bg-white/10 text-text-secondary'}`}>
               {match.venue}
             </span>
           )}
           {match.time && (
-            <span className="text-sm" style={{ color: theme.colors.textSecondary }}>
-              {match.time}
-            </span>
+            <span className="text-sm text-text-secondary">{match.time}</span>
           )}
         </div>
       )}
@@ -180,21 +156,15 @@ const UpcomingGameCard = ({ match, teams = [] }) => {
 }
 
 // Player Card Component
-const PlayerCard = ({ player, isAdmin, canEdit, onEdit, onDelete }) => {
+const PlayerCard = ({ player, isAdmin, onEdit, onDelete }) => {
   const [showDropdown, setShowDropdown] = useState(false)
   const positionColor = getPositionColor(player.position)
   const teamColor = player.team === 'Cavaliers'
     ? 'rgba(3, 176, 250, 0.3)'
     : 'rgba(219, 92, 45, 0.3)'
-  const teamBorderColor = player.team === 'Cavaliers'
-    ? theme.colors.blue
-    : theme.colors.defence
 
   return (
-    <div
-      className="rounded p-4 relative"
-      style={{ backgroundColor: theme.colors.cardBg }}
-    >
+    <div className="rounded p-4 relative bg-card">
       <div className="flex items-start gap-3">
         {/* Avatar */}
         <Avatar
@@ -212,13 +182,7 @@ const PlayerCard = ({ player, isAdmin, canEdit, onEdit, onDelete }) => {
           <div className="flex flex-wrap gap-1.5 mt-2">
             {/* Number Badge */}
             {player.number && (
-              <span
-                className="px-2 py-0.5 rounded text-xs font-bold"
-                style={{
-                  backgroundColor: 'rgba(3, 176, 250, 0.2)',
-                  color: theme.colors.blue
-                }}
-              >
+              <span className="px-2 py-0.5 rounded text-xs font-bold bg-blue/20 text-blue">
                 NO.{player.number}
               </span>
             )}
@@ -227,10 +191,7 @@ const PlayerCard = ({ player, isAdmin, canEdit, onEdit, onDelete }) => {
             {player.position && (
               <span
                 className="px-2 py-0.5 rounded text-xs font-bold"
-                style={{
-                  backgroundColor: `${positionColor}33`,
-                  color: positionColor
-                }}
+                style={{ backgroundColor: `${positionColor}33`, color: positionColor }}
               >
                 {player.position}
               </span>
@@ -238,17 +199,10 @@ const PlayerCard = ({ player, isAdmin, canEdit, onEdit, onDelete }) => {
 
             {/* Flex Badge */}
             {player.flex && (
-              <span
-                className="px-2 py-0.5 rounded text-xs font-bold"
-                style={{
-                  backgroundColor: 'rgba(167, 82, 171, 0.2)',
-                  color: theme.colors.purple
-                }}
-              >
+              <span className="px-2 py-0.5 rounded text-xs font-bold bg-purple/20 text-purple">
                 FLEX
               </span>
             )}
-
           </div>
         </div>
 
@@ -257,37 +211,23 @@ const PlayerCard = ({ player, isAdmin, canEdit, onEdit, onDelete }) => {
           onClick={() => setShowDropdown(!showDropdown)}
           className="p-1 rounded hover:bg-white/10 transition-colors"
         >
-          <ChevronDown
-            className={`w-4 h-4 text-white/50 transition-transform ${showDropdown ? 'rotate-180' : ''}`}
-          />
+          <ChevronDown className={`w-4 h-4 text-white/50 transition-transform ${showDropdown ? 'rotate-180' : ''}`} />
         </button>
       </div>
 
-      {/* Action Buttons - Show if admin or can edit own */}
-      {(isAdmin || canEdit) && (
+      {/* Action Buttons - Admin only */}
+      {isAdmin && (
         <div className="flex gap-2 mt-3 pt-3 border-t border-white/10">
-          {/* Delete button - Admin only */}
-          {isAdmin && (
-            <button
-              onClick={() => onDelete(player.id)}
-              className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 rounded text-xs font-medium transition-colors"
-              style={{
-                backgroundColor: 'rgba(239, 68, 68, 0.2)',
-                color: '#EF4444'
-              }}
-            >
-              <Trash2 className="w-3 h-3" />
-              Delete
-            </button>
-          )}
-          {/* Edit button - Admin or own player */}
+          <button
+            onClick={() => onDelete(player.id)}
+            className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 rounded text-xs font-medium transition-colors bg-red-500/20 text-red-500"
+          >
+            <Trash2 className="w-3 h-3" />
+            Delete
+          </button>
           <button
             onClick={() => onEdit(player)}
-            className={`${isAdmin ? 'flex-1' : 'w-full'} flex items-center justify-center gap-1 px-3 py-1.5 rounded text-xs font-medium transition-colors`}
-            style={{
-              backgroundColor: 'rgba(3, 176, 250, 0.2)',
-              color: theme.colors.blue
-            }}
+            className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 rounded text-xs font-medium transition-colors bg-blue/20 text-blue"
           >
             <Edit2 className="w-3 h-3" />
             Edit
@@ -298,55 +238,41 @@ const PlayerCard = ({ player, isAdmin, canEdit, onEdit, onDelete }) => {
   )
 }
 
-// Mini Formation Preview Component
-const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
-  const teamFormation = formations[selectedTeam]
-  const formationKey = teamFormation?.system || '4-4-2'
+// Mini Formation Preview Component - Now match-centric
+const FormationPreview = ({ matchFormation, players = [], isAdmin, onEditFormation }) => {
+  const formationKey = matchFormation?.system || '4-4-2'
   const formationData = FORMATIONS[formationKey] || FORMATIONS['4-4-2']
 
-  // Helper to get player by name (formations store player names, not IDs)
-  // Try exact match first, then trimmed match
-  const getPlayer = (playerName) => {
-    if (!playerName) return null
-    const trimmedName = playerName.trim()
-    // First try exact match
-    let player = players.find(p => p.name === playerName)
-    // If not found, try trimmed match
-    if (!player) {
-      player = players.find(p => p.name?.trim() === trimmedName)
-    }
-    return player
-  }
-
-  // Helper to get first name or short name - directly from the stored name
+  // Helper to get first name or short name
   const getShortName = (playerOrName) => {
     const name = typeof playerOrName === 'string' ? playerOrName : playerOrName?.name
     if (!name) return ''
     const names = name.trim().split(' ')
-    // Return first name, max 8 chars
     return names[0].slice(0, 8)
   }
 
   // Get subs list (filter out null/empty values)
-  const subs = (teamFormation?.subs || [])
-    .filter(name => name) // Remove null/empty
+  const subs = (matchFormation?.subs || []).filter(name => name)
 
-  // Count filled positions (starters with a name assigned)
-  const filledPositions = Object.values(teamFormation?.starters || {}).filter(Boolean).length
+  // Count filled positions
+  const filledPositions = Object.values(matchFormation?.starters || {}).filter(Boolean).length
 
   return (
-    <div
-      className="rounded p-4"
-      style={{ backgroundColor: theme.colors.cardBg }}
-    >
-      <h3 className="text-white font-medium text-base mb-3">Formation Preview</h3>
+    <div className="rounded p-4 bg-card">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-white font-medium text-base">Match Formation</h3>
+        {isAdmin && onEditFormation && (
+          <button
+            onClick={onEditFormation}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors bg-green/20 text-green"
+          >
+            <Settings className="w-3 h-3" />
+            Edit
+          </button>
+        )}
+      </div>
       <div className="text-center mb-2">
-        <span
-          className="text-lg font-bold"
-          style={{ color: theme.colors.green }}
-        >
-          {formationKey}
-        </span>
+        <span className="text-lg font-bold text-green">{formationKey}</span>
       </div>
 
       {/* Mini Pitch */}
@@ -354,88 +280,36 @@ const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
         className="relative rounded overflow-hidden"
         style={{
           aspectRatio: '68 / 105',
-          background: `
-            repeating-linear-gradient(
-              180deg,
-              #3d8b40 0px,
-              #3d8b40 20px,
-              #4a9d4d 20px,
-              #4a9d4d 40px
-            )
-          `,
+          background: `repeating-linear-gradient(180deg, #3d8b40 0px, #3d8b40 20px, #4a9d4d 20px, #4a9d4d 40px)`,
         }}
       >
-        {/* Simplified Pitch Markings */}
-        <svg
-          className="absolute inset-0 w-full h-full"
-          viewBox="0 0 68 105"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          {/* Outer boundary */}
-          <rect
-            x="4" y="4" width="60" height="97"
-            fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="0.5"
-          />
-          {/* Halfway line */}
-          <line
-            x1="4" y1="52.5" x2="64" y2="52.5"
-            stroke="rgba(255,255,255,0.4)" strokeWidth="0.5"
-          />
-          {/* Center circle */}
-          <circle
-            cx="34" cy="52.5" r="9.15"
-            fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="0.5"
-          />
-          {/* Top penalty area */}
-          <rect
-            x="13.5" y="4" width="41" height="16.5"
-            fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="0.5"
-          />
-          {/* Bottom penalty area */}
-          <rect
-            x="13.5" y="84.5" width="41" height="16.5"
-            fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="0.5"
-          />
+        <svg className="absolute inset-0 w-full h-full" viewBox="0 0 68 105" preserveAspectRatio="xMidYMid slice">
+          <rect x="4" y="4" width="60" height="97" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="0.5" />
+          <line x1="4" y1="52.5" x2="64" y2="52.5" stroke="rgba(255,255,255,0.4)" strokeWidth="0.5" />
+          <circle cx="34" cy="52.5" r="9.15" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="0.5" />
+          <rect x="13.5" y="4" width="41" height="16.5" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="0.5" />
+          <rect x="13.5" y="84.5" width="41" height="16.5" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="0.5" />
         </svg>
 
-        {/* Player Positions */}
         {formationData.positions.map((pos) => {
-          const playerName = teamFormation?.starters?.[pos.id]
+          const playerName = matchFormation?.starters?.[pos.id]
           const hasPlayer = !!playerName
 
           return (
             <div
               key={pos.id}
               className="absolute transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
-              style={{
-                left: `${pos.x}%`,
-                top: `${pos.y}%`,
-              }}
+              style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
             >
-              {/* Player dot/circle */}
               <div
-                className="w-5 h-5 rounded-full border-2 flex items-center justify-center text-[6px] font-bold"
-                style={{
-                  backgroundColor: hasPlayer
-                    ? theme.colors.green
-                    : 'rgba(255, 255, 255, 0.2)',
-                  borderColor: hasPlayer
-                    ? theme.colors.green
-                    : 'rgba(255, 255, 255, 0.4)',
-                  color: hasPlayer ? theme.colors.background : 'rgba(255,255,255,0.5)'
-                }}
+                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center text-[6px] font-bold ${
+                  hasPlayer ? 'bg-green border-green text-bg' : 'bg-white/20 border-white/40 text-white/50'
+                }`}
               >
                 {hasPlayer ? '' : pos.id.replace(/[0-9]/g, '')}
               </div>
-              {/* Player name label - show name directly from formation data */}
               {hasPlayer && (
-                <span
-                  className="text-[8px] font-semibold mt-0.5 px-1 rounded whitespace-nowrap"
-                  style={{
-                    backgroundColor: 'rgba(0,0,0,0.6)',
-                    color: theme.colors.white
-                  }}
-                >
+                <span className="text-[8px] font-semibold mt-0.5 px-1 rounded whitespace-nowrap bg-black/60 text-white">
                   {getShortName(playerName)}
                 </span>
               )}
@@ -444,29 +318,16 @@ const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
         })}
       </div>
 
-      {/* Filled Positions Count */}
       <div className="mt-3 text-center">
-        <span className="text-xs" style={{ color: theme.colors.textSecondary }}>
-          {filledPositions} / 11 positions filled
-        </span>
+        <span className="text-xs text-text-secondary">{filledPositions} / 11 positions filled</span>
       </div>
 
-      {/* Substitutes Section */}
       {subs.length > 0 && (
         <div className="mt-4 pt-3 border-t border-white/10">
-          <h4 className="text-sm font-medium mb-2" style={{ color: theme.colors.textSecondary }}>
-            Substitutes ({subs.length})
-          </h4>
+          <h4 className="text-sm font-medium mb-2 text-text-secondary">Substitutes ({subs.length})</h4>
           <div className="flex flex-wrap gap-1.5">
             {subs.map((subName, idx) => (
-              <span
-                key={idx}
-                className="px-2 py-1 rounded text-xs font-medium"
-                style={{
-                  backgroundColor: 'rgba(255, 200, 27, 0.2)',
-                  color: theme.colors.yellow
-                }}
-              >
+              <span key={idx} className="px-2 py-1 rounded text-xs font-medium bg-accent/20 text-accent">
                 {getShortName(subName)}
               </span>
             ))}
@@ -474,14 +335,110 @@ const FormationPreview = ({ formations, selectedTeam, players = [] }) => {
         </div>
       )}
 
-      {/* Empty state for subs */}
       {subs.length === 0 && filledPositions > 0 && (
         <div className="mt-4 pt-3 border-t border-white/10">
-          <p className="text-xs text-center" style={{ color: theme.colors.textMuted }}>
-            No substitutes assigned
-          </p>
+          <p className="text-xs text-center text-text-muted">No substitutes assigned</p>
         </div>
       )}
+    </div>
+  )
+}
+
+// Match Availability View Component
+const MatchAvailabilityView = ({ match, players, teams, ownTeams, isAdmin, onEditFormation }) => {
+  // Determine the own team in this match
+  const matchTeam = ownTeams.find(t => t.name === match?.homeTeam)?.name
+    || ownTeams.find(t => t.name === match?.awayTeam)?.name
+    || ''
+
+  const teamPlayers = players.filter(p => p.team === matchTeam)
+  const availability = match?.availability || {}
+
+  const availablePlayers = teamPlayers.filter(p => availability[p.id] === 'available')
+  const unavailablePlayers = teamPlayers.filter(p => availability[p.id] === 'unavailable')
+  const pendingPlayers = teamPlayers.filter(p => !availability[p.id])
+
+  const opponent = match?.homeTeam === matchTeam ? match?.awayTeam : match?.homeTeam
+
+  return (
+    <div className="space-y-4">
+      {/* Match Header */}
+      <div className="rounded p-4 bg-card">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-xs font-medium px-2 py-1 rounded bg-green/20 text-green">
+            {formatMatchDate(match?.date)}
+          </span>
+          <span className="text-xs text-text-muted">
+            {match?.venue} {match?.time && `• ${formatTime(match?.time)}`}
+          </span>
+        </div>
+        <p className="text-white font-bold text-lg">{matchTeam} vs {opponent}</p>
+      </div>
+
+      {/* Availability Columns */}
+      <div className="grid grid-cols-3 gap-3">
+        {/* Available */}
+        <div className="rounded p-3 bg-card">
+          <h4 className="text-sm font-semibold mb-2 flex items-center gap-2 text-green">
+            <span className="w-2 h-2 rounded-full bg-green-500"></span>
+            Available ({availablePlayers.length})
+          </h4>
+          <div className="space-y-1 max-h-[200px] overflow-y-auto">
+            {availablePlayers.map(player => (
+              <div key={player.id} className="text-sm text-white/90 py-1 border-b border-white/5 last:border-0">
+                {player.name}
+              </div>
+            ))}
+            {availablePlayers.length === 0 && (
+              <p className="text-xs text-text-muted">None</p>
+            )}
+          </div>
+        </div>
+
+        {/* Unavailable */}
+        <div className="rounded p-3 bg-card">
+          <h4 className="text-sm font-semibold mb-2 flex items-center gap-2 text-red-500">
+            <span className="w-2 h-2 rounded-full bg-red-500"></span>
+            Unavailable ({unavailablePlayers.length})
+          </h4>
+          <div className="space-y-1 max-h-[200px] overflow-y-auto">
+            {unavailablePlayers.map(player => (
+              <div key={player.id} className="text-sm text-white/50 py-1 border-b border-white/5 last:border-0">
+                {player.name}
+              </div>
+            ))}
+            {unavailablePlayers.length === 0 && (
+              <p className="text-xs text-text-muted">None</p>
+            )}
+          </div>
+        </div>
+
+        {/* Pending */}
+        <div className="rounded p-3 bg-card">
+          <h4 className="text-sm font-semibold mb-2 flex items-center gap-2 text-accent">
+            <span className="w-2 h-2 rounded-full bg-yellow-500"></span>
+            Pending ({pendingPlayers.length})
+          </h4>
+          <div className="space-y-1 max-h-[200px] overflow-y-auto">
+            {pendingPlayers.map(player => (
+              <div key={player.id} className="text-sm text-white/70 py-1 border-b border-white/5 last:border-0">
+                {player.name}
+              </div>
+            ))}
+            {pendingPlayers.length === 0 && (
+              <p className="text-xs text-text-muted">None</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Formation Preview */}
+      <FormationPreview
+        matchFormation={match?.formation}
+        players={players}
+        isAdmin={isAdmin}
+        onEditFormation={() => onEditFormation && onEditFormation(match?.id)}
+      />
     </div>
   )
 }
@@ -496,29 +453,53 @@ const RosterPage = ({
   ownTeams = [],
   selectedTeam,
   setSelectedTeam,
+  selectedMatchId,
+  setSelectedMatchId,
   isAdmin,
   onAddPlayer,
   onUpdatePlayer,
-  onDeletePlayer
+  onDeletePlayer,
+  onEditFormation
 }) => {
   const [editingPlayer, setEditingPlayer] = useState(null)
   const [avatarFile, setAvatarFile] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [viewMode, setViewMode] = useState('match') // 'match' or 'roster'
 
-  // Filter players by selected team
-  const filteredPlayers = players.filter(p =>
-    !selectedTeam || selectedTeam === 'all' ? true : p.team === selectedTeam
-  )
+  // Auto-select first team if none selected
+  useEffect(() => {
+    if (!selectedTeam && ownTeams.length > 0) {
+      setSelectedTeam(ownTeams[0].name)
+    }
+  }, [selectedTeam, ownTeams, setSelectedTeam])
 
-  // Get upcoming matches (next 3)
-  const upcomingMatches = [...matches]
-    .filter(m => new Date(m.date) >= new Date())
+  // Filter players by selected team (no "all" option anymore)
+  const filteredPlayers = players.filter(p => p.team === selectedTeam)
+
+  // Get upcoming matches for own teams
+  const upcomingMatches = matches
+    .filter(m => {
+      const isOwnTeamMatch = ownTeams.some(t => t.name === m.homeTeam || t.name === m.awayTeam)
+      const isUpcoming = new Date(m.date) >= new Date(new Date().setHours(0, 0, 0, 0))
+      return isOwnTeamMatch && isUpcoming
+    })
     .sort((a, b) => new Date(a.date) - new Date(b.date))
-    .slice(0, 3)
 
-  // Check if user can edit a specific player
-  const canEditPlayer = (player) => {
-    return isAdmin || isOwnPlayer(player.sessionId)
+  // Auto-select first match if none selected
+  useEffect(() => {
+    if (!selectedMatchId && upcomingMatches.length > 0) {
+      setSelectedMatchId(upcomingMatches[0].id)
+    }
+  }, [selectedMatchId, upcomingMatches, setSelectedMatchId])
+
+  // Get current match index for cycling
+  const currentMatchIndex = upcomingMatches.findIndex(m => m.id === selectedMatchId)
+  const selectedMatch = upcomingMatches[currentMatchIndex] || upcomingMatches[0]
+
+  const cycleMatch = (direction) => {
+    if (upcomingMatches.length === 0) return
+    const newIndex = (currentMatchIndex + direction + upcomingMatches.length) % upcomingMatches.length
+    setSelectedMatchId(upcomingMatches[newIndex].id)
   }
 
   // Handle adding self to roster (available to all users)
@@ -619,27 +600,49 @@ const RosterPage = ({
   const defaultTeamName = ownTeams.length > 0 ? ownTeams[0].name : 'Cavaliers'
 
   return (
-    <div
-      className="min-h-screen p-6"
-      style={{ backgroundColor: theme.colors.background }}
-    >
+    <div className="min-h-screen p-6 bg-bg">
       <div className="max-w-[1800px] mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-          {/* LEFT SECTION - Upcoming Games */}
+          {/* LEFT SECTION - Match View with Cycling */}
           <div className="lg:col-span-3">
-            <h2 className="text-white font-bold text-xl mb-4">Upcoming Game</h2>
-            {upcomingMatches.length > 0 ? (
-              upcomingMatches.map(match => (
-                <UpcomingGameCard key={match.id} match={match} teams={teams} />
-              ))
+            {/* Match Cycling Header */}
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-white font-bold text-xl">Match Roster</h2>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => cycleMatch(-1)}
+                  disabled={upcomingMatches.length <= 1}
+                  className="p-1.5 rounded transition-colors hover:bg-white/10 disabled:opacity-30"
+                >
+                  <ChevronLeft className="w-5 h-5 text-white" />
+                </button>
+                <span className="text-sm text-text-secondary">
+                  {currentMatchIndex + 1} / {upcomingMatches.length}
+                </span>
+                <button
+                  onClick={() => cycleMatch(1)}
+                  disabled={upcomingMatches.length <= 1}
+                  className="p-1.5 rounded transition-colors hover:bg-white/10 disabled:opacity-30"
+                >
+                  <ChevronRight className="w-5 h-5 text-white" />
+                </button>
+              </div>
+            </div>
+
+            {upcomingMatches.length > 0 && selectedMatch ? (
+              <MatchAvailabilityView
+                match={selectedMatch}
+                players={players}
+                teams={teams}
+                ownTeams={ownTeams}
+                isAdmin={isAdmin}
+                onEditFormation={onEditFormation}
+              />
             ) : (
-              <div
-                className="rounded p-4 text-center"
-                style={{ backgroundColor: theme.colors.cardBg }}
-              >
-                <p style={{ color: theme.colors.textSecondary }}>
-                  No upcoming matches
+              <div className="rounded p-4 text-center bg-card">
+                <p className="text-text-secondary">
+                  No upcoming matches. Create matches in the Schedule page.
                 </p>
               </div>
             )}
@@ -651,31 +654,19 @@ const RosterPage = ({
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
                 <h2 className="text-white font-bold text-xl">Player Roster</h2>
-                <select
-                  value={selectedTeam || 'all'}
-                  onChange={(e) => setSelectedTeam(e.target.value === 'all' ? null : e.target.value)}
-                  className="px-3 py-1.5 rounded text-sm text-white border cursor-pointer"
-                  style={{
-                    backgroundColor: theme.colors.cardBg,
-                    borderColor: theme.colors.border
-                  }}
-                >
-                  <option value="all">All Teams</option>
-                  {ownTeams.map(team => (
-                    <option key={team.id} value={team.name}>
-                      {team.name}
-                    </option>
-                  ))}
-                </select>
+                <Dropdown
+                  options={ownTeams.map(team => ({
+                    value: team.name,
+                    label: team.name,
+                    logo: team.logoUrl
+                  }))}
+                  value={selectedTeam}
+                  onChange={setSelectedTeam}
+                  placeholder="Select Team"
+                />
                 {/* Division badge */}
                 {selectedTeamData?.division && (
-                  <span
-                    className="px-2 py-1 rounded text-xs font-medium"
-                    style={{
-                      backgroundColor: `${theme.colors.purple}30`,
-                      color: theme.colors.purple
-                    }}
-                  >
+                  <span className="px-2 py-1 rounded text-xs font-medium bg-purple/30 text-purple">
                     {selectedTeamData.division}
                   </span>
                 )}
@@ -683,20 +674,13 @@ const RosterPage = ({
             </div>
 
             {/* Team Name Header with Action Buttons */}
-            <div
-              className="flex items-center justify-between rounded p-4 mb-4"
-              style={{ backgroundColor: theme.colors.cardBg }}
-            >
+            <div className="flex items-center justify-between rounded p-4 mb-4 bg-card">
               <h3 className="text-white font-semibold">{teamDisplayName}</h3>
               <div className="flex gap-2">
                 {/* Add Myself button - Available to all users */}
                 <button
                   onClick={handleAddMyself}
-                  className="flex items-center gap-2 px-4 py-2 rounded text-sm font-medium transition-colors hover:opacity-90"
-                  style={{
-                    backgroundColor: theme.colors.yellow,
-                    color: theme.colors.background
-                  }}
+                  className="flex items-center gap-2 px-4 py-2 rounded text-sm font-medium transition-colors hover:opacity-90 bg-accent text-bg"
                 >
                   <UserPlus className="w-4 h-4" />
                   Add Myself
@@ -706,11 +690,7 @@ const RosterPage = ({
                 {isAdmin && (
                   <button
                     onClick={handleAddPlayer}
-                    className="flex items-center gap-2 px-4 py-2 rounded text-sm font-medium transition-colors hover:opacity-90"
-                    style={{
-                      backgroundColor: theme.colors.green,
-                      color: theme.colors.background
-                    }}
+                    className="flex items-center gap-2 px-4 py-2 rounded text-sm font-medium transition-colors hover:opacity-90 bg-green text-bg"
                   >
                     <Plus className="w-4 h-4" />
                     Add Player
@@ -726,7 +706,6 @@ const RosterPage = ({
                   key={player.id}
                   player={player}
                   isAdmin={isAdmin}
-                  canEdit={canEditPlayer(player)}
                   onEdit={handleEditPlayer}
                   onDelete={handleDeletePlayer}
                 />
@@ -734,25 +713,56 @@ const RosterPage = ({
             </div>
 
             {filteredPlayers.length === 0 && (
-              <div
-                className="rounded p-8 text-center"
-                style={{ backgroundColor: theme.colors.cardBg }}
-              >
-                <p style={{ color: theme.colors.textSecondary }}>
+              <div className="rounded p-8 text-center bg-card">
+                <p className="text-text-secondary">
                   No players found. Click &quot;Add Myself&quot; to join the roster!
                 </p>
               </div>
             )}
           </div>
 
-          {/* RIGHT SECTION - Formation Preview */}
+          {/* RIGHT SECTION - Upcoming Games List */}
           <div className="lg:col-span-3">
-            <h2 className="text-white font-bold text-xl mb-4">Formation</h2>
-            <FormationPreview
-              formations={formations}
-              selectedTeam={selectedTeam === 'all' ? (ownTeams[0]?.name || 'Cavaliers') : selectedTeam}
-              players={players}
-            />
+            <h2 className="text-white font-bold text-xl mb-4">Upcoming Games</h2>
+            {upcomingMatches.length > 0 ? (
+              <div className="space-y-3">
+                {upcomingMatches.slice(0, 5).map((match, idx) => {
+                  const matchTeam = ownTeams.find(t => t.name === match.homeTeam)?.name
+                    || ownTeams.find(t => t.name === match.awayTeam)?.name
+                  const opponent = match.homeTeam === matchTeam ? match.awayTeam : match.homeTeam
+                  const isSelected = match.id === selectedMatchId
+
+                  return (
+                    <button
+                      key={match.id}
+                      onClick={() => setSelectedMatchId(match.id)}
+                      className={`w-full p-3 rounded text-left transition-all border ${
+                        isSelected ? 'border-green-500 bg-green/15' : 'border-transparent bg-card'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-medium px-2 py-0.5 rounded bg-green/20 text-green">
+                          {formatMatchDate(match.date)}
+                        </span>
+                        {idx === 0 && (
+                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-accent text-bg">
+                            NEXT
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-white font-semibold text-sm">{matchTeam} vs {opponent}</p>
+                      <p className="text-xs mt-0.5 text-text-muted">
+                        {match.venue} {match.time && `• ${formatTime(match.time)}`}
+                      </p>
+                    </button>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="rounded p-4 text-center bg-card">
+                <p className="text-text-secondary">No upcoming matches</p>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -760,13 +770,7 @@ const RosterPage = ({
       {/* Player Edit Modal */}
       {editingPlayer && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div
-            className="rounded p-6 max-w-md w-full border max-h-[90vh] overflow-y-auto"
-            style={{
-              backgroundColor: theme.colors.sidebar,
-              borderColor: theme.colors.border
-            }}
-          >
+          <div className="rounded p-6 max-w-md w-full border max-h-[90vh] overflow-y-auto bg-sidebar border-border">
             <h3 className="text-xl font-bold text-white mb-4">
               {editingPlayer.isNew
                 ? (editingPlayer.isAdminAdd ? 'Add Player' : 'Add Myself to Roster')
@@ -785,51 +789,39 @@ const RosterPage = ({
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1" style={{ color: theme.colors.textSecondary }}>
+                <label className="block text-sm font-medium mb-1 text-text-secondary">
                   Full Name
                 </label>
                 <input
                   type="text"
                   value={editingPlayer.name}
                   onChange={(e) => setEditingPlayer({ ...editingPlayer, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded text-white border"
-                  style={{
-                    backgroundColor: theme.colors.cardBg,
-                    borderColor: theme.colors.border
-                  }}
+                  className="w-full px-3 py-2 rounded text-white border bg-card border-border"
                   placeholder="Your full name"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1" style={{ color: theme.colors.textSecondary }}>
+                <label className="block text-sm font-medium mb-1 text-text-secondary">
                   Preferred Shirt Number
                 </label>
                 <input
                   type="number"
                   value={editingPlayer.number || ''}
                   onChange={(e) => setEditingPlayer({ ...editingPlayer, number: parseInt(e.target.value) || null })}
-                  className="w-full px-3 py-2 rounded text-white border"
-                  style={{
-                    backgroundColor: theme.colors.cardBg,
-                    borderColor: theme.colors.border
-                  }}
+                  className="w-full px-3 py-2 rounded text-white border bg-card border-border"
                   placeholder="Jersey number"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1" style={{ color: theme.colors.textSecondary }}>
+                <label className="block text-sm font-medium mb-1 text-text-secondary">
                   Position
                 </label>
                 <select
                   value={editingPlayer.position || ''}
                   onChange={(e) => setEditingPlayer({ ...editingPlayer, position: e.target.value || null })}
-                  className="w-full px-3 py-2 rounded text-white border"
-                  style={{
-                    backgroundColor: theme.colors.cardBg,
-                    borderColor: theme.colors.border
-                  }}
+                  className="w-full px-3 py-2 rounded text-white border bg-card border-border"
                 >
                   <option value="">Select Position</option>
                   {theme.positions.map(pos => (
@@ -839,17 +831,13 @@ const RosterPage = ({
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1" style={{ color: theme.colors.textSecondary }}>
+                <label className="block text-sm font-medium mb-1 text-text-secondary">
                   Team
                 </label>
                 <select
                   value={editingPlayer.team}
                   onChange={(e) => setEditingPlayer({ ...editingPlayer, team: e.target.value, preferred: e.target.value })}
-                  className="w-full px-3 py-2 rounded text-white border"
-                  style={{
-                    backgroundColor: theme.colors.cardBg,
-                    borderColor: theme.colors.border
-                  }}
+                  className="w-full px-3 py-2 rounded text-white border bg-card border-border"
                   disabled={!isAdmin && !editingPlayer.isNew}
                 >
                   {ownTeams.map(team => (
@@ -859,7 +847,7 @@ const RosterPage = ({
                   ))}
                 </select>
                 {!isAdmin && !editingPlayer.isNew && (
-                  <p className="text-xs mt-1" style={{ color: theme.colors.textMuted }}>
+                  <p className="text-xs mt-1 text-text-muted">
                     Contact an admin to change teams
                   </p>
                 )}
@@ -873,7 +861,7 @@ const RosterPage = ({
                   onChange={(e) => setEditingPlayer({ ...editingPlayer, flex: e.target.checked })}
                   className="w-4 h-4 rounded"
                 />
-                <label htmlFor="flex" className="text-sm" style={{ color: theme.colors.textSecondary }}>
+                <label htmlFor="flex" className="text-sm text-text-secondary">
                   Can play for both teams (Flex)
                 </label>
               </div>
@@ -883,22 +871,14 @@ const RosterPage = ({
               <button
                 onClick={handleSavePlayer}
                 disabled={isSaving}
-                className="flex-1 px-4 py-2 rounded font-medium transition-colors hover:opacity-90 disabled:opacity-50"
-                style={{
-                  backgroundColor: theme.colors.green,
-                  color: theme.colors.background
-                }}
+                className="flex-1 px-4 py-2 rounded font-medium transition-colors hover:opacity-90 disabled:opacity-50 bg-green text-bg"
               >
                 {isSaving ? 'Saving...' : 'Save'}
               </button>
               <button
                 onClick={() => { setEditingPlayer(null); setAvatarFile(null) }}
                 disabled={isSaving}
-                className="flex-1 px-4 py-2 rounded font-medium transition-colors hover:bg-white/10"
-                style={{
-                  backgroundColor: theme.colors.cardBg,
-                  color: theme.colors.white
-                }}
+                className="flex-1 px-4 py-2 rounded font-medium transition-colors hover:bg-white/10 bg-card text-white"
               >
                 Cancel
               </button>

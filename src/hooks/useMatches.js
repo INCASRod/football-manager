@@ -42,6 +42,8 @@ export function useMatches() {
       date: match.date,
       time: match.time,
       venue: match.venue,
+      // Match-specific formation (stored as JSON in DB)
+      formation: match.formation || { system: '4-4-2', starters: {}, subs: [] },
       // Convert availability array to object keyed by player_id
       availability: (match.availability || []).reduce((acc, av) => {
         acc[av.player_id] = av.status
@@ -280,6 +282,40 @@ export function useMatches() {
     }
   }, [fetchMatches])
 
+  // Update match formation (admin only - enforced in UI)
+  const setMatchFormation = useCallback(async (matchId, formation) => {
+    if (!isSupabaseConfigured()) {
+      // Fallback to localStorage
+      setMatches(prev => {
+        const updated = prev.map(m => {
+          if (m.id !== matchId) return m
+          return { ...m, formation }
+        })
+        localStorage.setItem('donvaleMatches', JSON.stringify(updated))
+        return updated
+      })
+      return
+    }
+
+    // Immediately update local state
+    setMatches(prev => prev.map(m => {
+      if (m.id !== matchId) return m
+      return { ...m, formation }
+    }))
+
+    const { error } = await supabase
+      .from('matches')
+      .update({ formation })
+      .eq('id', matchId)
+
+    if (error) {
+      // Revert on error
+      const updated = await fetchMatches()
+      setMatches(updated)
+      throw error
+    }
+  }, [fetchMatches])
+
   return {
     matches,
     loading,
@@ -288,6 +324,7 @@ export function useMatches() {
     updateMatch,
     deleteMatch,
     setAvailability,
+    setMatchFormation,
     refetch: fetchMatches
   }
 }

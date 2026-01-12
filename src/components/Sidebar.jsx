@@ -1,9 +1,8 @@
-import { useState } from 'react'
-import { Users, Calendar, LayoutGrid, Shield, Settings } from 'lucide-react'
-import { theme } from '../theme.js'
+import { Users, Calendar, LayoutGrid, Settings, LogIn, LogOut } from 'lucide-react'
 
-const Sidebar = ({ activePage, setActivePage, isAdmin, setIsAdmin }) => {
-  const [hoveredItem, setHoveredItem] = useState(null)
+const Sidebar = ({ activePage, setActivePage, isAdmin, setIsAdmin, ownTeams = [], club = {} }) => {
+  const primaryTeam = ownTeams[0]
+  const clubName = club.name || 'Donvale FC'
 
   const navItems = [
     { id: 'roster', label: 'Roster', icon: Users },
@@ -16,135 +15,88 @@ const Sidebar = ({ activePage, setActivePage, isAdmin, setIsAdmin }) => {
 
   return (
     <>
-      {/* Desktop Sidebar */}
-      <aside
-        className="hidden md:flex fixed left-0 top-0 h-screen w-64 flex-col z-50"
-        style={{ backgroundColor: theme.colors.sidebar }}
-      >
+      {/* Desktop Sidebar - Simplified */}
+      <aside className="hidden md:flex fixed left-0 top-0 h-screen w-64 flex-col z-50 bg-sidebar">
         {/* Logo Section */}
-        <div className="p-6 border-b" style={{ borderColor: theme.colors.border }}>
-          <h1
-            className="text-lg font-bold tracking-wide"
-            style={{ color: theme.colors.textPrimary }}
-          >
-            DONVALE PRESBYTERIAN FC
-          </h1>
-          <p
-            className="text-sm mt-1 tracking-wider"
-            style={{ color: theme.colors.textSecondary }}
-          >
-            FOOTBALL MANAGER
-          </p>
-        </div>
-
-        {/* Admin Toggle - Top Right Area */}
-        <div className="absolute top-4 right-4">
-          <button
-            onClick={() => setIsAdmin(!isAdmin)}
-            className="relative p-2 rounded transition-all duration-200 group"
-            style={{
-              backgroundColor: isAdmin ? theme.colors.yellow : 'transparent',
-              color: isAdmin ? theme.colors.sidebar : theme.colors.textMuted,
-            }}
-            onMouseEnter={() => setHoveredItem('admin')}
-            onMouseLeave={() => setHoveredItem(null)}
-          >
-            <Shield className="w-5 h-5" strokeWidth={1.5} />
-
-            {/* Admin Tooltip */}
-            {hoveredItem === 'admin' && (
-              <div
-                className="absolute left-full ml-2 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded text-sm whitespace-nowrap z-10"
-                style={{
-                  backgroundColor: theme.colors.background,
-                  color: theme.colors.textPrimary,
-                  border: `1px solid ${theme.colors.border}`,
-                }}
-              >
-                {isAdmin ? 'Admin Mode On' : 'Admin Mode Off'}
+        <div className="p-5 border-b border-border">
+          <div className="flex items-center gap-3">
+            {primaryTeam?.logoUrl && (
+              <div className="w-10 h-10 rounded-lg flex items-center justify-center overflow-hidden bg-card">
+                <img
+                  src={primaryTeam.logoUrl}
+                  alt={primaryTeam.name}
+                  className="max-w-full max-h-full object-contain"
+                />
               </div>
             )}
-          </button>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-sm font-bold tracking-wide leading-tight truncate text-text">
+                {clubName}
+              </h1>
+              <p className="text-[10px] tracking-wider mt-0.5 uppercase text-text-muted">
+                Football Manager
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Navigation Items */}
-        <nav className="flex-1 p-4 mt-4">
-          <ul className="space-y-2">
+        <nav className="flex-1 p-3">
+          <ul className="space-y-1">
             {visibleNavItems.map((item) => {
               const Icon = item.icon
               const isActive = activePage === item.id
 
               return (
-                <li key={item.id} className="relative">
+                <li key={item.id}>
                   <button
                     onClick={() => setActivePage(item.id)}
-                    onMouseEnter={() => setHoveredItem(item.id)}
-                    onMouseLeave={() => setHoveredItem(null)}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded transition-all duration-200"
-                    style={{
-                      backgroundColor: isActive ? theme.colors.cardBg : 'transparent',
-                      borderLeft: isActive ? `3px solid ${theme.colors.yellow}` : '3px solid transparent',
-                    }}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md transition-all duration-150 ${
+                      isActive ? 'bg-accent/15' : 'hover:bg-white/5'
+                    }`}
                   >
                     <Icon
-                      className="w-5 h-5"
+                      className={`w-5 h-5 ${isActive ? 'text-accent' : 'text-text-secondary'}`}
                       strokeWidth={1.5}
-                      style={{
-                        color: isActive ? theme.colors.yellow : theme.colors.textSecondary,
-                      }}
                     />
-                    <span
-                      className="font-medium"
-                      style={{
-                        color: isActive ? theme.colors.textPrimary : theme.colors.textSecondary,
-                      }}
-                    >
+                    <span className={`text-sm font-medium ${isActive ? 'text-text' : 'text-text-secondary'}`}>
                       {item.label}
                     </span>
                   </button>
-
-                  {/* Hover Tooltip */}
-                  {hoveredItem === item.id && !isActive && (
-                    <div
-                      className="absolute left-full ml-2 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded text-sm whitespace-nowrap z-10"
-                      style={{
-                        backgroundColor: theme.colors.background,
-                        color: theme.colors.textPrimary,
-                        border: `1px solid ${theme.colors.border}`,
-                      }}
-                    >
-                      {item.label}
-                    </div>
-                  )}
                 </li>
               )
             })}
           </ul>
         </nav>
 
-        {/* Footer */}
-        <div
-          className="p-4 border-t"
-          style={{ borderColor: theme.colors.border }}
-        >
-          <p
-            className="text-xs text-center"
-            style={{ color: theme.colors.textMuted }}
+        {/* Admin Login Button - Bottom */}
+        <div className="p-3 border-t border-border">
+          <button
+            onClick={() => setIsAdmin(!isAdmin)}
+            className={`w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-md transition-all duration-150 ${
+              isAdmin
+                ? 'bg-accent text-bg'
+                : 'bg-white/5 hover:bg-white/10 text-text-secondary'
+            }`}
           >
-            {isAdmin ? 'Admin Mode' : 'Viewer Mode'}
-          </p>
+            {isAdmin ? (
+              <>
+                <LogOut className="w-4 h-4" />
+                <span className="text-sm font-medium">Log Out</span>
+              </>
+            ) : (
+              <>
+                <LogIn className="w-4 h-4" />
+                <span className="text-sm font-medium">Admin Log In</span>
+              </>
+            )}
+          </button>
         </div>
       </aside>
 
       {/* Mobile Bottom Navigation */}
-      <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t"
-        style={{
-          backgroundColor: theme.colors.sidebar,
-          borderColor: theme.colors.border,
-        }}
-      >
-        <div className="flex items-center justify-around py-2 px-4 safe-area-inset-bottom">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-sidebar">
+        <div className="flex items-center justify-around py-2 px-2 safe-area-inset-bottom">
           {visibleNavItems.map((item) => {
             const Icon = item.icon
             const isActive = activePage === item.id
@@ -153,91 +105,42 @@ const Sidebar = ({ activePage, setActivePage, isAdmin, setIsAdmin }) => {
               <button
                 key={item.id}
                 onClick={() => setActivePage(item.id)}
-                onMouseEnter={() => setHoveredItem(item.id)}
-                onMouseLeave={() => setHoveredItem(null)}
-                className="relative flex flex-col items-center gap-1 px-4 py-2 rounded transition-all duration-200"
-                style={{
-                  backgroundColor: isActive ? theme.colors.cardBg : 'transparent',
-                }}
+                className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-md transition-all ${
+                  isActive ? 'bg-accent/15' : ''
+                }`}
               >
                 <Icon
-                  className="w-6 h-6"
+                  className={`w-5 h-5 ${isActive ? 'text-accent' : 'text-text-secondary'}`}
                   strokeWidth={1.5}
-                  style={{
-                    color: isActive ? theme.colors.yellow : theme.colors.textSecondary,
-                  }}
                 />
-                <span
-                  className="text-xs font-medium"
-                  style={{
-                    color: isActive ? theme.colors.textPrimary : theme.colors.textSecondary,
-                  }}
-                >
+                <span className={`text-[10px] font-medium ${isActive ? 'text-text' : 'text-text-secondary'}`}>
                   {item.label.split(' ')[0]}
                 </span>
-
-                {/* Mobile Tooltip */}
-                {hoveredItem === item.id && (
-                  <div
-                    className="absolute bottom-full mb-2 px-3 py-1.5 rounded text-sm whitespace-nowrap z-10"
-                    style={{
-                      backgroundColor: theme.colors.background,
-                      color: theme.colors.textPrimary,
-                      border: `1px solid ${theme.colors.border}`,
-                    }}
-                  >
-                    {item.label}
-                  </div>
-                )}
               </button>
             )
           })}
 
-          {/* Mobile Admin Toggle */}
+          {/* Mobile Admin Button */}
           <button
             onClick={() => setIsAdmin(!isAdmin)}
-            onMouseEnter={() => setHoveredItem('admin-mobile')}
-            onMouseLeave={() => setHoveredItem(null)}
-            className="relative flex flex-col items-center gap-1 px-4 py-2 rounded transition-all duration-200"
-            style={{
-              backgroundColor: isAdmin ? theme.colors.yellow : 'transparent',
-            }}
+            className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-md transition-all ${
+              isAdmin ? 'bg-accent' : ''
+            }`}
           >
-            <Shield
-              className="w-6 h-6"
-              strokeWidth={1.5}
-              style={{
-                color: isAdmin ? theme.colors.sidebar : theme.colors.textSecondary,
-              }}
-            />
-            <span
-              className="text-xs font-medium"
-              style={{
-                color: isAdmin ? theme.colors.sidebar : theme.colors.textSecondary,
-              }}
-            >
-              Admin
-            </span>
-
-            {/* Mobile Admin Tooltip */}
-            {hoveredItem === 'admin-mobile' && (
-              <div
-                className="absolute bottom-full mb-2 px-3 py-1.5 rounded text-sm whitespace-nowrap z-10"
-                style={{
-                  backgroundColor: theme.colors.background,
-                  color: theme.colors.textPrimary,
-                  border: `1px solid ${theme.colors.border}`,
-                }}
-              >
-                {isAdmin ? 'Admin Mode On' : 'Admin Mode Off'}
-              </div>
+            {isAdmin ? (
+              <LogOut className="w-5 h-5 text-bg" strokeWidth={1.5} />
+            ) : (
+              <LogIn className="w-5 h-5 text-text-secondary" strokeWidth={1.5} />
             )}
+            <span className={`text-[10px] font-medium ${isAdmin ? 'text-bg' : 'text-text-secondary'}`}>
+              {isAdmin ? 'Logout' : 'Admin'}
+            </span>
           </button>
         </div>
       </nav>
 
       {/* Spacer for mobile bottom nav */}
-      <div className="md:hidden h-20" />
+      <div className="md:hidden h-16" />
     </>
   )
 }

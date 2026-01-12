@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { ChevronLeft, ChevronRight, Plus, Trash2, Check, X, Calendar, Clock, MapPin, Edit2, Users, ChevronDown, ChevronUp } from 'lucide-react'
-import { theme } from '../theme'
 import { getSessionId } from '../lib/session'
+import Dropdown from './Dropdown'
 
 const SchedulePage = ({
   matches = [],
@@ -53,15 +53,23 @@ const SchedulePage = ({
     })
   }, [filteredMatches])
 
+  // Helper to format date as YYYY-MM-DD in local time (avoids timezone issues)
+  const formatDateLocal = (date) => {
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+  }
+
   // Upcoming matches (from today)
   const upcomingMatches = useMemo(() => {
-    const today = new Date().toISOString().split('T')[0]
+    const today = formatDateLocal(new Date())
     return sortedMatches.filter(m => m.date >= today)
   }, [sortedMatches])
 
   // Past matches
   const pastMatches = useMemo(() => {
-    const today = new Date().toISOString().split('T')[0]
+    const today = formatDateLocal(new Date())
     return sortedMatches.filter(m => m.date < today).reverse()
   }, [sortedMatches])
 
@@ -77,8 +85,9 @@ const SchedulePage = ({
   }
 
   const getMatchesForDate = (date) => {
-    const dateStr = date.toISOString().split('T')[0]
-    return filteredMatches.filter(match => match.date === dateStr)
+    const dateStr = formatDateLocal(date)
+    // Calendar shows ALL matches (global for club)
+    return matches.filter(match => match.date === dateStr)
   }
 
   const navigateMonth = (direction) => {
@@ -197,22 +206,15 @@ const SchedulePage = ({
 
     if (logoUrl) {
       return (
-        <div className={`${sizeClasses} rounded flex items-center justify-center overflow-hidden p-0.5`} style={{ backgroundColor: theme.colors.cardBg }}>
-          <img
-            src={logoUrl}
-            alt={team}
-            className="max-w-full max-h-full object-contain"
-          />
+        <div className={`${sizeClasses} rounded flex items-center justify-center overflow-hidden p-0.5 bg-card`}>
+          <img src={logoUrl} alt={team} className="max-w-full max-h-full object-contain" />
         </div>
       )
     }
 
     return (
-      <div
-        className={`${sizeClasses} rounded flex items-center justify-center`}
-        style={{ backgroundColor: theme.colors.cardBg }}
-      >
-        <span style={{ color: theme.colors.textMuted }} className="text-xs font-bold">
+      <div className={`${sizeClasses} rounded flex items-center justify-center bg-card`}>
+        <span className="text-xs font-bold text-text-muted">
           {team ? team.charAt(0).toUpperCase() : '?'}
         </span>
       </div>
@@ -247,31 +249,25 @@ const SchedulePage = ({
     const myAvailability = currentUserPlayer ? match.availability?.[currentUserPlayer.id] : null
 
     return (
-      <div
-        key={match.id}
-        className="rounded overflow-hidden"
-        style={{ backgroundColor: theme.colors.cardBg, border: `1px solid ${theme.colors.border}` }}
-      >
+      <div key={match.id} className="rounded overflow-hidden bg-card border border-border">
         {/* Match Header */}
         <div className="p-4">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <h3 className="font-semibold" style={{ color: theme.colors.textPrimary }}>
-                {match.title || 'Match'}
-              </h3>
+              <h3 className="font-semibold text-text">{match.title || 'Match'}</h3>
               <div className="flex items-center gap-4 mt-1">
-                <div className="flex items-center gap-1.5" style={{ color: theme.colors.textSecondary }}>
+                <div className="flex items-center gap-1.5 text-text-secondary">
                   <Calendar className="w-3.5 h-3.5" />
                   <span className="text-sm">{formatDate(match.date)}</span>
                 </div>
                 {match.time && (
-                  <div className="flex items-center gap-1.5" style={{ color: theme.colors.textSecondary }}>
+                  <div className="flex items-center gap-1.5 text-text-secondary">
                     <Clock className="w-3.5 h-3.5" />
                     <span className="text-sm">{formatTime(match.time)}</span>
                   </div>
                 )}
                 {match.venue && (
-                  <div className="flex items-center gap-1.5" style={{ color: theme.colors.textSecondary }}>
+                  <div className="flex items-center gap-1.5 text-text-secondary">
                     <MapPin className="w-3.5 h-3.5" />
                     <span className="text-sm">{match.venue}</span>
                   </div>
@@ -282,15 +278,13 @@ const SchedulePage = ({
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleEditMatch(match)}
-                  className="p-2 rounded transition-colors hover:bg-white/10"
-                  style={{ color: theme.colors.textSecondary }}
+                  className="p-2 rounded transition-colors hover:bg-white/10 text-text-secondary"
                 >
                   <Edit2 className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => handleDeleteMatch(match.id)}
-                  className="p-2 rounded transition-colors hover:bg-red-500/20"
-                  style={{ color: theme.colors.unavailable }}
+                  className="p-2 rounded transition-colors hover:bg-red-500/20 text-unavailable"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -299,20 +293,16 @@ const SchedulePage = ({
           </div>
 
           {/* Teams Display */}
-          <div className="flex items-center justify-between gap-4 py-3 px-4 rounded" style={{ backgroundColor: theme.colors.background }}>
+          <div className="flex items-center justify-between gap-4 py-3 px-4 rounded bg-bg">
             <div className="flex items-center gap-3 flex-1">
               <TeamLogo team={match.homeTeam} size="lg" />
-              <span className="font-medium" style={{ color: theme.colors.textPrimary }}>
-                {match.homeTeam || 'TBD'}
-              </span>
+              <span className="font-medium text-text">{match.homeTeam || 'TBD'}</span>
             </div>
-            <div className="px-4 py-1 rounded" style={{ backgroundColor: theme.colors.cardBg }}>
-              <span className="text-sm font-medium" style={{ color: theme.colors.textMuted }}>VS</span>
+            <div className="px-4 py-1 rounded bg-card">
+              <span className="text-sm font-medium text-text-muted">VS</span>
             </div>
             <div className="flex items-center gap-3 flex-1 justify-end">
-              <span className="font-medium" style={{ color: theme.colors.textPrimary }}>
-                {match.awayTeam || 'TBD'}
-              </span>
+              <span className="font-medium text-text">{match.awayTeam || 'TBD'}</span>
               <TeamLogo team={match.awayTeam} size="lg" />
             </div>
           </div>
@@ -321,33 +311,24 @@ const SchedulePage = ({
           <div className="flex items-center justify-between mt-4">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: theme.colors.available }} />
-                <span className="text-sm" style={{ color: theme.colors.textSecondary }}>
-                  {stats.available} available
-                </span>
+                <div className="w-3 h-3 rounded-full bg-available" />
+                <span className="text-sm text-text-secondary">{stats.available} available</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: theme.colors.unavailable }} />
-                <span className="text-sm" style={{ color: theme.colors.textSecondary }}>
-                  {stats.unavailable} unavailable
-                </span>
+                <div className="w-3 h-3 rounded-full bg-unavailable" />
+                <span className="text-sm text-text-secondary">{stats.unavailable} unavailable</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: theme.colors.textMuted }} />
-                <span className="text-sm" style={{ color: theme.colors.textSecondary }}>
-                  {stats.pending} pending
-                </span>
+                <div className="w-3 h-3 rounded-full bg-text-muted" />
+                <span className="text-sm text-text-secondary">{stats.pending} pending</span>
               </div>
             </div>
             <button
               onClick={() => setExpandedMatch(isExpanded ? null : match.id)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded transition-colors hover:bg-white/10"
-              style={{ color: theme.colors.yellow }}
+              className="flex items-center gap-1 px-3 py-1.5 rounded transition-colors hover:bg-white/10 text-accent"
             >
               <Users className="w-4 h-4" />
-              <span className="text-sm font-medium">
-                {isExpanded ? 'Hide' : 'View'} Availability
-              </span>
+              <span className="text-sm font-medium">{isExpanded ? 'Hide' : 'View'} Availability</span>
               {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </button>
           </div>
@@ -355,41 +336,31 @@ const SchedulePage = ({
 
         {/* Expanded Availability Section */}
         {isExpanded && (
-          <div className="border-t px-4 py-4" style={{ borderColor: theme.colors.border, backgroundColor: theme.colors.background }}>
+          <div className="border-t border-border px-4 py-4 bg-bg">
             {/* All players grid - anyone can edit any player (trust-based) */}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
               {teamPlayers.map(player => {
                 const availability = match.availability?.[player.id]
 
                 return (
-                  <div
-                    key={player.id}
-                    className="p-3 rounded"
-                    style={{ backgroundColor: theme.colors.cardBg }}
-                  >
+                  <div key={player.id} className="p-3 rounded bg-card">
                     {/* Player Name */}
-                    <p className="text-sm font-medium mb-2 truncate" style={{ color: theme.colors.textPrimary }}>
-                      {player.name}
-                    </p>
+                    <p className="text-sm font-medium mb-2 truncate text-text">{player.name}</p>
                     {/* Availability Buttons */}
                     <div className="flex gap-2">
                       <button
                         onClick={() => handleSetAvailability(match.id, player.id, 'available')}
-                        className="flex-1 py-2 rounded flex items-center justify-center gap-1.5 transition-all text-sm font-medium"
-                        style={{
-                          backgroundColor: availability === 'available' ? theme.colors.available : 'rgba(255,255,255,0.1)',
-                          color: availability === 'available' ? 'white' : theme.colors.textMuted
-                        }}
+                        className={`flex-1 py-2 rounded flex items-center justify-center gap-1.5 transition-all text-sm font-medium ${
+                          availability === 'available' ? 'bg-available text-white' : 'bg-white/10 text-text-muted'
+                        }`}
                       >
                         <Check className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handleSetAvailability(match.id, player.id, 'unavailable')}
-                        className="flex-1 py-2 rounded flex items-center justify-center gap-1.5 transition-all text-sm font-medium"
-                        style={{
-                          backgroundColor: availability === 'unavailable' ? theme.colors.unavailable : 'rgba(255,255,255,0.1)',
-                          color: availability === 'unavailable' ? 'white' : theme.colors.textMuted
-                        }}
+                        className={`flex-1 py-2 rounded flex items-center justify-center gap-1.5 transition-all text-sm font-medium ${
+                          availability === 'unavailable' ? 'bg-unavailable text-white' : 'bg-white/10 text-text-muted'
+                        }`}
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -400,7 +371,7 @@ const SchedulePage = ({
             </div>
 
             {teamPlayers.length === 0 && (
-              <p className="text-center py-4" style={{ color: theme.colors.textMuted }}>
+              <p className="text-center py-4 text-text-muted">
                 No players found. Add players in the Roster page first.
               </p>
             )}
@@ -418,7 +389,7 @@ const SchedulePage = ({
 
     for (let i = 0; i < startingDay; i++) {
       days.push(
-        <div key={`empty-${i}`} className="h-24 rounded" style={{ backgroundColor: 'rgba(255,255,255,0.02)' }} />
+        <div key={`empty-${i}`} className="h-24 rounded bg-white/5" />
       )
     }
 
@@ -430,14 +401,9 @@ const SchedulePage = ({
       days.push(
         <div
           key={day}
-          className={`h-24 p-2 rounded overflow-hidden ${isToday ? 'ring-2' : ''}`}
-          style={{
-            backgroundColor: theme.colors.cardBg,
-            border: `1px solid ${theme.colors.border}`,
-            ringColor: isToday ? theme.colors.available : 'transparent'
-          }}
+          className={`h-24 p-2 rounded overflow-hidden bg-card border border-border ${isToday ? 'ring-2 ring-available' : ''}`}
         >
-          <div className={`text-sm font-medium mb-1`} style={{ color: isToday ? theme.colors.available : theme.colors.textSecondary }}>
+          <div className={`text-sm font-medium mb-1 ${isToday ? 'text-available' : 'text-text-secondary'}`}>
             {day}
           </div>
           <div className="space-y-1 overflow-y-auto max-h-14">
@@ -448,11 +414,7 @@ const SchedulePage = ({
                   setViewMode('list')
                   setExpandedMatch(match.id)
                 }}
-                className="text-xs px-1.5 py-1 rounded truncate cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: `${theme.colors.yellow}30`,
-                  color: theme.colors.yellow
-                }}
+                className="text-xs px-1.5 py-1 rounded truncate cursor-pointer transition-colors bg-accent/30 text-accent"
                 title={match.title}
               >
                 {match.homeTeam || 'TBD'} vs {match.awayTeam || 'TBD'}
@@ -464,39 +426,27 @@ const SchedulePage = ({
     }
 
     return (
-      <div className="rounded p-4" style={{ backgroundColor: theme.colors.cardBg, border: `1px solid ${theme.colors.border}` }}>
+      <div className="rounded p-4 bg-card border border-border">
         {/* Month Navigation */}
         <div className="flex items-center justify-between mb-4">
-          <button
-            onClick={() => navigateMonth(-1)}
-            className="p-2 rounded transition-colors hover:bg-white/10"
-          >
-            <ChevronLeft className="w-5 h-5" style={{ color: theme.colors.textPrimary }} />
+          <button onClick={() => navigateMonth(-1)} className="p-2 rounded transition-colors hover:bg-white/10">
+            <ChevronLeft className="w-5 h-5 text-text" />
           </button>
-          <h3 className="text-xl font-semibold" style={{ color: theme.colors.textPrimary }}>
-            {formatMonthYear(currentMonth)}
-          </h3>
-          <button
-            onClick={() => navigateMonth(1)}
-            className="p-2 rounded transition-colors hover:bg-white/10"
-          >
-            <ChevronRight className="w-5 h-5" style={{ color: theme.colors.textPrimary }} />
+          <h3 className="text-xl font-semibold text-text">{formatMonthYear(currentMonth)}</h3>
+          <button onClick={() => navigateMonth(1)} className="p-2 rounded transition-colors hover:bg-white/10">
+            <ChevronRight className="w-5 h-5 text-text" />
           </button>
         </div>
 
         {/* Weekday Headers */}
         <div className="grid grid-cols-7 gap-2 mb-2">
           {weekDays.map(day => (
-            <div key={day} className="text-center text-sm font-medium py-2" style={{ color: theme.colors.textMuted }}>
-              {day}
-            </div>
+            <div key={day} className="text-center text-sm font-medium py-2 text-text-muted">{day}</div>
           ))}
         </div>
 
         {/* Calendar Grid */}
-        <div className="grid grid-cols-7 gap-2">
-          {days}
-        </div>
+        <div className="grid grid-cols-7 gap-2">{days}</div>
       </div>
     )
   }
@@ -505,11 +455,11 @@ const SchedulePage = ({
   const renderListView = () => {
     if (sortedMatches.length === 0) {
       return (
-        <div className="rounded p-8 text-center" style={{ backgroundColor: theme.colors.cardBg, border: `1px solid ${theme.colors.border}` }}>
-          <Calendar className="w-12 h-12 mx-auto mb-4" style={{ color: theme.colors.textMuted }} />
-          <p style={{ color: theme.colors.textSecondary }}>No matches scheduled</p>
+        <div className="rounded p-8 text-center bg-card border border-border">
+          <Calendar className="w-12 h-12 mx-auto mb-4 text-text-muted" />
+          <p className="text-text-secondary">No matches scheduled</p>
           {isAdmin && (
-            <p className="text-sm mt-2" style={{ color: theme.colors.textMuted }}>
+            <p className="text-sm mt-2 text-text-muted">
               Click &quot;Add Match&quot; to create a new match
             </p>
           )}
@@ -522,7 +472,7 @@ const SchedulePage = ({
         {/* Upcoming Matches */}
         {upcomingMatches.length > 0 && (
           <div>
-            <h2 className="text-lg font-semibold mb-4" style={{ color: theme.colors.textPrimary }}>
+            <h2 className="text-lg font-semibold mb-4 text-text">
               Upcoming Matches ({upcomingMatches.length})
             </h2>
             <div className="space-y-4">
@@ -534,7 +484,7 @@ const SchedulePage = ({
         {/* Past Matches */}
         {pastMatches.length > 0 && (
           <div>
-            <h2 className="text-lg font-semibold mb-4" style={{ color: theme.colors.textMuted }}>
+            <h2 className="text-lg font-semibold mb-4 text-text-muted">
               Past Matches ({pastMatches.length})
             </h2>
             <div className="space-y-4 opacity-75">
@@ -552,23 +502,21 @@ const SchedulePage = ({
 
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4"
-        style={{ backgroundColor: 'rgba(0,0,0,0.7)' }}
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70"
         onClick={() => setShowMatchModal(false)}
       >
         <div
-          className="w-full max-w-md rounded p-6"
-          style={{ backgroundColor: theme.colors.sidebar }}
+          className="w-full max-w-md rounded p-6 bg-sidebar"
           onClick={e => e.stopPropagation()}
         >
-          <h2 className="text-xl font-bold mb-6" style={{ color: theme.colors.yellow }}>
+          <h2 className="text-xl font-bold mb-6 text-accent">
             {editingMatch ? 'Edit Match' : 'Add New Match'}
           </h2>
 
           <div className="space-y-4">
             {/* Title */}
             <div>
-              <label className="block text-sm font-medium mb-1.5" style={{ color: theme.colors.textSecondary }}>
+              <label className="block text-sm font-medium mb-1.5 text-text-secondary">
                 Match Title
               </label>
               <input
@@ -576,22 +524,18 @@ const SchedulePage = ({
                 value={matchForm.title}
                 onChange={e => setMatchForm(prev => ({ ...prev, title: e.target.value }))}
                 placeholder="e.g., Round 1 - Season Opener"
-                className="w-full px-3 py-2 rounded text-sm"
-                style={{ backgroundColor: theme.colors.cardBg, color: theme.colors.textPrimary, border: `1px solid ${theme.colors.border}` }}
+                className="w-full px-3 py-2 rounded text-sm bg-card text-text border border-border"
               />
             </div>
 
             {/* Teams Row */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: theme.colors.textSecondary }}>
-                  Home Team
-                </label>
+                <label className="block text-sm font-medium mb-1.5 text-text-secondary">Home Team</label>
                 <select
                   value={matchForm.homeTeam}
                   onChange={e => setMatchForm(prev => ({ ...prev, homeTeam: e.target.value }))}
-                  className="w-full px-3 py-2 rounded text-sm"
-                  style={{ backgroundColor: theme.colors.cardBg, color: theme.colors.textPrimary, border: `1px solid ${theme.colors.border}` }}
+                  className="w-full px-3 py-2 rounded text-sm bg-card text-text border border-border"
                 >
                   <option value="">Select Team</option>
                   {teams.map(team => (
@@ -600,14 +544,11 @@ const SchedulePage = ({
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: theme.colors.textSecondary }}>
-                  Away Team
-                </label>
+                <label className="block text-sm font-medium mb-1.5 text-text-secondary">Away Team</label>
                 <select
                   value={matchForm.awayTeam}
                   onChange={e => setMatchForm(prev => ({ ...prev, awayTeam: e.target.value }))}
-                  className="w-full px-3 py-2 rounded text-sm"
-                  style={{ backgroundColor: theme.colors.cardBg, color: theme.colors.textPrimary, border: `1px solid ${theme.colors.border}` }}
+                  className="w-full px-3 py-2 rounded text-sm bg-card text-text border border-border"
                 >
                   <option value="">Select Team</option>
                   {teams.map(team => (
@@ -620,54 +561,42 @@ const SchedulePage = ({
             {/* Date and Time Row */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: theme.colors.textSecondary }}>
-                  Date
-                </label>
+                <label className="block text-sm font-medium mb-1.5 text-text-secondary">Date</label>
                 <input
                   type="date"
                   value={matchForm.date}
                   onChange={e => setMatchForm(prev => ({ ...prev, date: e.target.value }))}
-                  className="w-full px-3 py-2 rounded text-sm"
-                  style={{ backgroundColor: theme.colors.cardBg, color: theme.colors.textPrimary, border: `1px solid ${theme.colors.border}` }}
+                  className="w-full px-3 py-2 rounded text-sm bg-card text-text border border-border"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: theme.colors.textSecondary }}>
-                  Time
-                </label>
+                <label className="block text-sm font-medium mb-1.5 text-text-secondary">Time</label>
                 <input
                   type="time"
                   value={matchForm.time}
                   onChange={e => setMatchForm(prev => ({ ...prev, time: e.target.value }))}
-                  className="w-full px-3 py-2 rounded text-sm"
-                  style={{ backgroundColor: theme.colors.cardBg, color: theme.colors.textPrimary, border: `1px solid ${theme.colors.border}` }}
+                  className="w-full px-3 py-2 rounded text-sm bg-card text-text border border-border"
                 />
               </div>
             </div>
 
             {/* Venue */}
             <div>
-              <label className="block text-sm font-medium mb-1.5" style={{ color: theme.colors.textSecondary }}>
-                Venue
-              </label>
+              <label className="block text-sm font-medium mb-1.5 text-text-secondary">Venue</label>
               <div className="flex gap-2">
                 <button
                   onClick={() => setMatchForm(prev => ({ ...prev, venue: 'Home' }))}
-                  className="flex-1 py-2 rounded text-sm font-medium transition-colors"
-                  style={{
-                    backgroundColor: matchForm.venue === 'Home' ? theme.colors.yellow : theme.colors.cardBg,
-                    color: matchForm.venue === 'Home' ? theme.colors.background : theme.colors.textSecondary
-                  }}
+                  className={`flex-1 py-2 rounded text-sm font-medium transition-colors ${
+                    matchForm.venue === 'Home' ? 'bg-accent text-bg' : 'bg-card text-text-secondary'
+                  }`}
                 >
                   Home
                 </button>
                 <button
                   onClick={() => setMatchForm(prev => ({ ...prev, venue: 'Away' }))}
-                  className="flex-1 py-2 rounded text-sm font-medium transition-colors"
-                  style={{
-                    backgroundColor: matchForm.venue === 'Away' ? theme.colors.yellow : theme.colors.cardBg,
-                    color: matchForm.venue === 'Away' ? theme.colors.background : theme.colors.textSecondary
-                  }}
+                  className={`flex-1 py-2 rounded text-sm font-medium transition-colors ${
+                    matchForm.venue === 'Away' ? 'bg-accent text-bg' : 'bg-card text-text-secondary'
+                  }`}
                 >
                   Away
                 </button>
@@ -679,16 +608,14 @@ const SchedulePage = ({
           <div className="flex gap-3 mt-6">
             <button
               onClick={() => setShowMatchModal(false)}
-              className="flex-1 py-2.5 rounded font-medium text-sm transition-colors"
-              style={{ backgroundColor: theme.colors.cardBg, color: theme.colors.textSecondary }}
+              className="flex-1 py-2.5 rounded font-medium text-sm transition-colors bg-card text-text-secondary"
             >
               Cancel
             </button>
             <button
               onClick={handleSaveMatch}
               disabled={saving}
-              className="flex-1 py-2.5 rounded font-medium text-sm transition-colors disabled:opacity-50"
-              style={{ backgroundColor: theme.colors.yellow, color: theme.colors.background }}
+              className="flex-1 py-2.5 rounded font-medium text-sm transition-colors disabled:opacity-50 bg-accent text-bg"
             >
               {saving ? 'Saving...' : editingMatch ? 'Save Changes' : 'Add Match'}
             </button>
@@ -699,64 +626,62 @@ const SchedulePage = ({
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-6" style={{ backgroundColor: theme.colors.background }}>
+    <div className="min-h-screen p-4 md:p-6 bg-bg">
       <div className="max-w-[1800px] mx-auto">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <h1 className="text-2xl font-bold" style={{ color: theme.colors.textPrimary }}>
-              Schedule
-            </h1>
-            <select
-              value={selectedTeam || 'all'}
-              onChange={(e) => setSelectedTeam(e.target.value === 'all' ? null : e.target.value)}
-              className="px-3 py-2 rounded text-sm"
-              style={{ backgroundColor: theme.colors.cardBg, color: theme.colors.textPrimary, border: `1px solid ${theme.colors.border}` }}
+          <h1 className="text-2xl font-bold text-text">Schedule</h1>
+
+          {/* Add Match Button (Admin only) */}
+          {isAdmin && (
+            <button
+              onClick={handleAddMatch}
+              className="flex items-center gap-2 px-4 py-2 rounded font-medium text-sm transition-colors bg-accent text-bg"
             >
-              <option value="all">All Teams</option>
-              {teams.filter(t => t.isOwnTeam).map(team => (
-                <option key={team.id} value={team.name}>{team.name}</option>
-              ))}
-            </select>
+              <Plus className="w-4 h-4" />
+              Add Match
+            </button>
+          )}
+        </div>
+
+        {/* Tabs */}
+        <div className="flex items-center justify-between gap-4 mb-6">
+          <div className="flex items-center gap-1 border-b border-border">
+            <button
+              onClick={() => setViewMode('list')}
+              className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${
+                viewMode === 'list'
+                  ? 'border-accent text-text'
+                  : 'border-transparent text-text-muted hover:text-text'
+              }`}
+            >
+              List
+            </button>
+            <button
+              onClick={() => setViewMode('calendar')}
+              className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${
+                viewMode === 'calendar'
+                  ? 'border-accent text-text'
+                  : 'border-transparent text-text-muted hover:text-text'
+              }`}
+            >
+              Calendar
+            </button>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* View Toggle */}
-            <div className="flex rounded p-1" style={{ backgroundColor: theme.colors.cardBg }}>
-              <button
-                onClick={() => setViewMode('list')}
-                className={`px-4 py-2 rounded text-sm font-medium transition-colors`}
-                style={{
-                  backgroundColor: viewMode === 'list' ? theme.colors.background : 'transparent',
-                  color: viewMode === 'list' ? theme.colors.textPrimary : theme.colors.textMuted
-                }}
-              >
-                List
-              </button>
-              <button
-                onClick={() => setViewMode('calendar')}
-                className={`px-4 py-2 rounded text-sm font-medium transition-colors`}
-                style={{
-                  backgroundColor: viewMode === 'calendar' ? theme.colors.background : 'transparent',
-                  color: viewMode === 'calendar' ? theme.colors.textPrimary : theme.colors.textMuted
-                }}
-              >
-                Calendar
-              </button>
-            </div>
-
-            {/* Add Match Button (Admin only) */}
-            {isAdmin && (
-              <button
-                onClick={handleAddMatch}
-                className="flex items-center gap-2 px-4 py-2 rounded font-medium text-sm transition-colors"
-                style={{ backgroundColor: theme.colors.yellow, color: theme.colors.background }}
-              >
-                <Plus className="w-4 h-4" />
-                Add Match
-              </button>
-            )}
-          </div>
+          {/* Team Dropdown - Only show in List view */}
+          {viewMode === 'list' && (
+            <Dropdown
+              options={teams.filter(t => t.isOwnTeam).map(team => ({
+                value: team.name,
+                label: team.name,
+                logo: team.logoUrl
+              }))}
+              value={selectedTeam}
+              onChange={(val) => setSelectedTeam(val)}
+              placeholder="Select Team"
+            />
+          )}
         </div>
 
         {/* Content */}

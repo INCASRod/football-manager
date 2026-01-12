@@ -1,8 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { DndContext, DragOverlay, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { useDraggable, useDroppable } from '@dnd-kit/core'
-import { ChevronLeft, ChevronRight, RotateCcw, Check } from 'lucide-react'
-import theme from '../theme'
+import { ChevronLeft, ChevronRight, RotateCcw, Check, AlertCircle } from 'lucide-react'
 
 // All formation definitions with positions as percentages (0-100)
 const FORMATIONS = {
@@ -302,6 +301,35 @@ const FORMATIONS = {
 
 const FORMATION_LIST = Object.keys(FORMATIONS)
 
+// Format date for display (e.g., "Sat 17th Jan")
+const formatMatchDate = (dateString) => {
+  if (!dateString) return ''
+  const date = new Date(dateString)
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const dayName = days[date.getDay()]
+  const dayNum = date.getDate()
+  const monthName = months[date.getMonth()]
+
+  const getOrdinal = (n) => {
+    const s = ['th', 'st', 'nd', 'rd']
+    const v = n % 100
+    return n + (s[(v - 20) % 10] || s[v] || s[0])
+  }
+
+  return `${dayName} ${getOrdinal(dayNum)} ${monthName}`
+}
+
+// Format time to 12hr format
+const formatTime = (timeString) => {
+  if (!timeString) return ''
+  const [hours, minutes] = timeString.split(':')
+  const hour = parseInt(hours, 10)
+  const ampm = hour >= 12 ? 'PM' : 'AM'
+  const hour12 = hour % 12 || 12
+  return `${hour12}:${minutes} ${ampm}`
+}
+
 // Top-down pitch component with theme colors
 const Pitch = ({ children }) => {
   return (
@@ -398,15 +426,16 @@ const PitchPosition = ({ position, player, players, isOver }) => {
 }
 
 // Draggable Player Component
-const DraggablePlayer = ({ player, isOnPitch = false }) => {
+const DraggablePlayer = ({ player, isOnPitch = false, isAvailable = true }) => {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: `player-${player.id}`,
-    data: { player, isOnPitch }
+    data: { player, isOnPitch },
+    disabled: !isAvailable
   })
 
   const style = {
     transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
-    opacity: isDragging ? 0.5 : 1,
+    opacity: isDragging ? 0.5 : isAvailable ? 1 : 0.4,
     touchAction: 'none',
   }
 
@@ -419,41 +448,32 @@ const DraggablePlayer = ({ player, isOnPitch = false }) => {
         {...attributes}
         className="cursor-grab active:cursor-grabbing flex flex-col items-center"
       >
-        <div
-          className="w-12 h-12 rounded-full shadow-lg flex items-center justify-center border-2 border-white font-bold text-white"
-          style={{ backgroundColor: theme.colors.teal }}
-        >
+        <div className="w-12 h-12 rounded-full shadow-lg flex items-center justify-center border-2 border-white font-bold text-white bg-teal">
           {player.number || '?'}
         </div>
-        <div
-          className="mt-1 px-2 py-0.5 rounded text-[10px] font-semibold text-white whitespace-nowrap"
-          style={{ backgroundColor: 'rgba(0,0,0,0.8)' }}
-        >
+        <div className="mt-1 px-2 py-0.5 rounded text-[10px] font-semibold text-white whitespace-nowrap bg-black/80">
           {player.name.split(' ')[0]}
         </div>
       </div>
     )
   }
 
-  // Bench player card
+  // Bench player card with availability styling
   return (
     <div
       ref={setNodeRef}
-      style={{ ...style, backgroundColor: theme.colors.cardBg, borderColor: theme.colors.border }}
-      {...listeners}
-      {...attributes}
-      className="rounded p-3 border cursor-grab active:cursor-grabbing transition-all hover:border-[#7FFA03]"
+      style={style}
+      {...(isAvailable ? listeners : {})}
+      {...(isAvailable ? attributes : {})}
+      className={`rounded p-3 border border-border bg-card transition-all ${isAvailable ? 'cursor-grab active:cursor-grabbing hover:border-green' : 'cursor-not-allowed'}`}
     >
       <div className="flex items-center gap-3">
-        <div
-          className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shadow"
-          style={{ backgroundColor: theme.colors.teal }}
-        >
+        <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shadow ${isAvailable ? 'bg-teal' : 'bg-text-muted'}`}>
           {player.number || '?'}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-white text-sm truncate">{player.name}</p>
-          <p className="text-xs" style={{ color: theme.colors.textMuted }}>{player.team}</p>
+          <p className={`font-semibold text-sm truncate ${isAvailable ? 'text-white' : 'text-white/50'}`}>{player.name}</p>
+          <p className="text-xs text-text-muted">{player.position || 'No position'}</p>
         </div>
       </div>
     </div>
@@ -472,86 +492,159 @@ const SubSlot = ({ index, player, players, isOver }) => {
   return (
     <div
       ref={setNodeRef}
-      className={`rounded p-2 min-h-[70px] flex items-center justify-center transition-all border ${
-        isOver ? 'border-[#7FFA03] bg-[#7FFA03]/20' : 'border-white/10'
+      className={`rounded p-2 min-h-[70px] flex items-center justify-center transition-all border bg-card ${
+        isOver ? 'border-green bg-green/20' : 'border-white/10'
       }`}
-      style={{ backgroundColor: theme.colors.cardBg }}
     >
       {playerData ? (
         <DraggablePlayer player={playerData} isOnPitch={true} />
       ) : (
-        <span style={{ color: theme.colors.textMuted }} className="text-xs">Sub {index + 1}</span>
+        <span className="text-xs text-text-muted">Sub {index + 1}</span>
       )}
     </div>
   )
 }
 
-// Bench Area
-const BenchArea = ({ players, formations, team, isOver }) => {
+// Bench Area with availability status
+const BenchArea = ({ players, matchFormation, matchTeam, availability, isOver }) => {
   const { setNodeRef } = useDroppable({
     id: 'bench',
     data: { type: 'bench' }
   })
 
   const assignedPlayers = new Set()
-  const formation = formations[team]
-  if (formation) {
-    Object.values(formation.starters).forEach(name => { if (name) assignedPlayers.add(name) })
-    formation.subs.forEach(name => { if (name) assignedPlayers.add(name) })
+  if (matchFormation) {
+    Object.values(matchFormation.starters || {}).forEach(name => { if (name) assignedPlayers.add(name) })
+    ;(matchFormation.subs || []).forEach(name => { if (name) assignedPlayers.add(name) })
   }
 
-  const availablePlayers = players.filter(p => p.team === team && !assignedPlayers.has(p.name))
+  // Get team players and split by availability
+  const teamPlayers = players.filter(p => p.team === matchTeam && !assignedPlayers.has(p.name))
+  const availablePlayers = teamPlayers.filter(p => availability[p.id] === 'available')
+  const unavailablePlayers = teamPlayers.filter(p => availability[p.id] === 'unavailable')
+  const pendingPlayers = teamPlayers.filter(p => !availability[p.id] || (availability[p.id] !== 'available' && availability[p.id] !== 'unavailable'))
 
   return (
     <div
       ref={setNodeRef}
-      className={`rounded p-4 transition-all border ${
-        isOver ? 'border-[#FFC81B] bg-[#FFC81B]/10' : 'border-white/10'
+      className={`rounded p-4 transition-all border bg-sidebar ${
+        isOver ? 'border-accent bg-accent/10' : 'border-white/10'
       }`}
-      style={{ backgroundColor: theme.colors.sidebar }}
     >
-      <h3 className="text-white font-semibold mb-3 text-sm">
-        Available Players ({availablePlayers.length})
-      </h3>
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 max-h-[180px] overflow-y-auto">
-        {availablePlayers.map(player => (
-          <DraggablePlayer key={player.id} player={player} />
-        ))}
+      {/* Available Players */}
+      <div className="mb-4">
+        <h3 className="text-white font-semibold mb-3 text-sm flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-green-500"></span>
+          Available ({availablePlayers.length})
+        </h3>
+        {availablePlayers.length > 0 ? (
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 max-h-[150px] overflow-y-auto">
+            {availablePlayers.map(player => (
+              <DraggablePlayer key={player.id} player={player} isAvailable={true} />
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-center py-2 text-text-muted">No available players</p>
+        )}
       </div>
-      {availablePlayers.length === 0 && (
-        <p style={{ color: theme.colors.textMuted }} className="text-sm text-center py-4">
-          Drag players here to remove from pitch
-        </p>
+
+      {/* Pending Players */}
+      {pendingPlayers.length > 0 && (
+        <div className="mb-4">
+          <h3 className="text-white/70 font-semibold mb-3 text-sm flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-yellow-500"></span>
+            Pending Response ({pendingPlayers.length})
+          </h3>
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 max-h-[100px] overflow-y-auto">
+            {pendingPlayers.map(player => (
+              <DraggablePlayer key={player.id} player={player} isAvailable={true} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Unavailable Players */}
+      {unavailablePlayers.length > 0 && (
+        <div>
+          <h3 className="text-white/50 font-semibold mb-3 text-sm flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-red-500"></span>
+            Unavailable ({unavailablePlayers.length})
+          </h3>
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 max-h-[100px] overflow-y-auto opacity-60">
+            {unavailablePlayers.map(player => (
+              <DraggablePlayer key={player.id} player={player} isAvailable={false} />
+            ))}
+          </div>
+        </div>
       )}
     </div>
   )
 }
 
-// Main Formation Component
-const Formation3D = ({ players, team, formations, setFormations, isAdmin = true, onConfirm }) => {
-  const [currentFormationIndex, setCurrentFormationIndex] = useState(0)
+// Main Formation Component - Match Centric
+const Formation3D = ({
+  players,
+  matches,
+  teams,
+  ownTeams,
+  selectedMatchId,
+  setSelectedMatchId,
+  setMatchFormation,
+  isAdmin = true
+}) => {
   const [activeDragPlayer, setActiveDragPlayer] = useState(null)
   const [overDroppable, setOverDroppable] = useState(null)
 
-  const currentFormationKey = FORMATION_LIST[currentFormationIndex]
+  // Get upcoming matches for own teams
+  const upcomingMatches = matches
+    .filter(m => {
+      const isOwnTeamMatch = ownTeams.some(t => t.name === m.homeTeam || t.name === m.awayTeam)
+      const isUpcoming = new Date(m.date) >= new Date(new Date().setHours(0, 0, 0, 0))
+      return isOwnTeamMatch && isUpcoming
+    })
+    .sort((a, b) => new Date(a.date) - new Date(b.date))
+
+  // Auto-select first match if none selected
+  useEffect(() => {
+    if (!selectedMatchId && upcomingMatches.length > 0) {
+      setSelectedMatchId(upcomingMatches[0].id)
+    }
+  }, [selectedMatchId, upcomingMatches, setSelectedMatchId])
+
+  // Get selected match data
+  const selectedMatch = matches.find(m => m.id === selectedMatchId)
+  const matchFormation = selectedMatch?.formation || { system: '4-4-2', starters: {}, subs: [] }
+  const matchAvailability = selectedMatch?.availability || {}
+
+  // Determine which team we're building formation for (the own team in this match)
+  const matchTeam = ownTeams.find(t => t.name === selectedMatch?.homeTeam)?.name
+    || ownTeams.find(t => t.name === selectedMatch?.awayTeam)?.name
+    || ''
+
+  // Get current formation index
+  const currentFormationIndex = FORMATION_LIST.indexOf(matchFormation.system)
+  const validFormationIndex = currentFormationIndex >= 0 ? currentFormationIndex : 0
+  const currentFormationKey = FORMATION_LIST[validFormationIndex]
   const currentFormation = FORMATIONS[currentFormationKey]
-  const teamFormation = formations[team]
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } })
   )
 
-  const cycleFormation = (direction) => {
-    const newIndex = (currentFormationIndex + direction + FORMATION_LIST.length) % FORMATION_LIST.length
+  const cycleFormation = async (direction) => {
+    if (!selectedMatch || !isAdmin) return
+
+    const newIndex = (validFormationIndex + direction + FORMATION_LIST.length) % FORMATION_LIST.length
     const newFormationKey = FORMATION_LIST[newIndex]
     const newFormation = FORMATIONS[newFormationKey]
 
+    // Transfer players to new formation positions
     const currentPlayers = []
     const oldPositions = FORMATIONS[currentFormationKey].positions
     oldPositions.forEach(pos => {
-      if (teamFormation.starters[pos.id]) {
-        currentPlayers.push(teamFormation.starters[pos.id])
+      if (matchFormation.starters[pos.id]) {
+        currentPlayers.push(matchFormation.starters[pos.id])
       }
     })
 
@@ -560,19 +653,23 @@ const Formation3D = ({ players, team, formations, setFormations, isAdmin = true,
       newStarters[pos.id] = currentPlayers[idx] || null
     })
 
-    setFormations({
-      ...formations,
-      [team]: { ...teamFormation, system: newFormationKey, starters: newStarters }
+    await setMatchFormation(selectedMatch.id, {
+      system: newFormationKey,
+      starters: newStarters,
+      subs: matchFormation.subs || []
     })
-    setCurrentFormationIndex(newIndex)
   }
 
-  const resetFormation = () => {
+  const resetFormation = async () => {
+    if (!selectedMatch || !isAdmin) return
+
     const newStarters = {}
     currentFormation.positions.forEach(pos => { newStarters[pos.id] = null })
-    setFormations({
-      ...formations,
-      [team]: { ...teamFormation, starters: newStarters, subs: [null, null, null, null, null] }
+
+    await setMatchFormation(selectedMatch.id, {
+      system: matchFormation.system,
+      starters: newStarters,
+      subs: [null, null, null, null, null]
     })
   }
 
@@ -585,36 +682,31 @@ const Formation3D = ({ players, team, formations, setFormations, isAdmin = true,
     setOverDroppable(event.over?.id || null)
   }
 
-  const handleDragEnd = (event) => {
+  const handleDragEnd = async (event) => {
     const { active, over } = event
     setActiveDragPlayer(null)
     setOverDroppable(null)
-    if (!over) return
+    if (!over || !selectedMatch || !isAdmin) return
 
     const draggedPlayer = active.data.current?.player
     const dropData = over.data.current
     const dropType = dropData?.type
-    if (!draggedPlayer || draggedPlayer.team !== team) return
+    if (!draggedPlayer || draggedPlayer.team !== matchTeam) return
 
-    const newFormations = { ...formations }
-    const formation = newFormations[team]
+    const newFormation = { ...matchFormation }
+    newFormation.starters = { ...newFormation.starters }
+    newFormation.subs = [...(newFormation.subs || [null, null, null, null, null])]
 
-    // Ensure subs array exists and has 5 slots
-    if (!formation.subs || formation.subs.length < 5) {
-      formation.subs = [
-        formation.subs?.[0] || null,
-        formation.subs?.[1] || null,
-        formation.subs?.[2] || null,
-        formation.subs?.[3] || null,
-        formation.subs?.[4] || null
-      ]
+    // Ensure subs array has 5 slots
+    while (newFormation.subs.length < 5) {
+      newFormation.subs.push(null)
     }
 
     const findPlayerLocation = (playerName) => {
-      for (const [pos, name] of Object.entries(formation.starters || {})) {
+      for (const [pos, name] of Object.entries(newFormation.starters)) {
         if (name === playerName) return { type: 'position', id: pos }
       }
-      const subIdx = (formation.subs || []).indexOf(playerName)
+      const subIdx = newFormation.subs.indexOf(playerName)
       if (subIdx !== -1) return { type: 'sub', index: subIdx }
       return null
     }
@@ -625,133 +717,204 @@ const Formation3D = ({ players, team, formations, setFormations, isAdmin = true,
     if (dropType === 'position') {
       const targetPos = dropData.position
       if (targetPlayer && currentLocation) {
-        if (currentLocation.type === 'position') formation.starters[currentLocation.id] = targetPlayer
-        else if (currentLocation.type === 'sub') formation.subs[currentLocation.index] = targetPlayer
+        if (currentLocation.type === 'position') newFormation.starters[currentLocation.id] = targetPlayer
+        else if (currentLocation.type === 'sub') newFormation.subs[currentLocation.index] = targetPlayer
       } else if (currentLocation && !targetPlayer) {
-        if (currentLocation.type === 'position') formation.starters[currentLocation.id] = null
-        else if (currentLocation.type === 'sub') formation.subs[currentLocation.index] = null
+        if (currentLocation.type === 'position') newFormation.starters[currentLocation.id] = null
+        else if (currentLocation.type === 'sub') newFormation.subs[currentLocation.index] = null
       }
-      formation.starters[targetPos] = draggedPlayer.name
+      newFormation.starters[targetPos] = draggedPlayer.name
     } else if (dropType === 'sub') {
       const targetIdx = dropData.index
       if (targetPlayer && currentLocation) {
-        if (currentLocation.type === 'position') formation.starters[currentLocation.id] = targetPlayer
-        else if (currentLocation.type === 'sub') formation.subs[currentLocation.index] = targetPlayer
+        if (currentLocation.type === 'position') newFormation.starters[currentLocation.id] = targetPlayer
+        else if (currentLocation.type === 'sub') newFormation.subs[currentLocation.index] = targetPlayer
       } else if (currentLocation && !targetPlayer) {
-        if (currentLocation.type === 'position') formation.starters[currentLocation.id] = null
-        else if (currentLocation.type === 'sub') formation.subs[currentLocation.index] = null
+        if (currentLocation.type === 'position') newFormation.starters[currentLocation.id] = null
+        else if (currentLocation.type === 'sub') newFormation.subs[currentLocation.index] = null
       }
-      formation.subs[targetIdx] = draggedPlayer.name
+      newFormation.subs[targetIdx] = draggedPlayer.name
     } else if (dropType === 'bench') {
       if (currentLocation) {
-        if (currentLocation.type === 'position') formation.starters[currentLocation.id] = null
-        else if (currentLocation.type === 'sub') formation.subs[currentLocation.index] = null
+        if (currentLocation.type === 'position') newFormation.starters[currentLocation.id] = null
+        else if (currentLocation.type === 'sub') newFormation.subs[currentLocation.index] = null
       }
     }
-    setFormations(newFormations)
+
+    await setMatchFormation(selectedMatch.id, newFormation)
   }
 
+  // Calculate availability stats for selected match
+  const teamPlayers = players.filter(p => p.team === matchTeam)
+  const availableCount = teamPlayers.filter(p => matchAvailability[p.id] === 'available').length
+  const unavailableCount = teamPlayers.filter(p => matchAvailability[p.id] === 'unavailable').length
+
   return (
-    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd}>
-      <div className="space-y-4">
-        {/* Formation Selector */}
-        <div
-          className="flex items-center justify-between rounded p-4 border"
-          style={{ backgroundColor: theme.colors.sidebar, borderColor: theme.colors.border }}
-        >
-          <button
-            onClick={() => cycleFormation(-1)}
-            className="p-2 rounded transition-colors hover:bg-white/10"
-          >
-            <ChevronLeft className="w-6 h-6 text-white" />
-          </button>
+    <div className="min-h-screen p-6 bg-bg">
+      <div className="max-w-[1800px] mx-auto">
+        {/* Match Selector */}
+        <div className="rounded p-4 mb-6 border border-border bg-sidebar">
+          <h2 className="text-white font-bold text-lg mb-3">Select Match</h2>
+          {upcomingMatches.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {upcomingMatches.map(match => {
+                const isSelected = match.id === selectedMatchId
+                const matchOwnTeam = ownTeams.find(t => t.name === match.homeTeam)?.name
+                  || ownTeams.find(t => t.name === match.awayTeam)?.name
+                const opponent = match.homeTeam === matchOwnTeam ? match.awayTeam : match.homeTeam
 
-          <div className="text-center">
-            <p className="text-xs mb-1" style={{ color: theme.colors.textMuted }}>
-              {currentFormation.category}
-            </p>
-            <h2 className="text-3xl font-bold" style={{ color: theme.colors.yellow }}>
-              {currentFormation.name}
-            </h2>
-            <p style={{ color: theme.colors.textSecondary }} className="text-sm">Formation</p>
-          </div>
-
-          <button
-            onClick={() => cycleFormation(1)}
-            className="p-2 rounded transition-colors hover:bg-white/10"
-          >
-            <ChevronRight className="w-6 h-6 text-white" />
-          </button>
+                return (
+                  <button
+                    key={match.id}
+                    onClick={() => setSelectedMatchId(match.id)}
+                    className={`p-4 rounded text-left transition-all border ${
+                      isSelected ? 'border-green-500 bg-green/15' : 'border-transparent bg-card'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-medium px-2 py-1 rounded bg-green/20 text-green">
+                        {formatMatchDate(match.date)}
+                      </span>
+                      {isSelected && (
+                        <Check className="w-4 h-4 text-green" />
+                      )}
+                    </div>
+                    <p className="text-white font-semibold text-sm">{matchOwnTeam} vs {opponent}</p>
+                    <p className="text-xs mt-1 text-text-muted">
+                      {match.venue} {match.time && `• ${formatTime(match.time)}`}
+                    </p>
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="text-center py-6">
+              <AlertCircle className="w-8 h-8 mx-auto mb-2 text-accent" />
+              <p className="text-text-secondary">
+                No upcoming matches. Create matches in the Schedule page first.
+              </p>
+            </div>
+          )}
         </div>
 
-        {/* Pitch */}
-        <Pitch>
-          {currentFormation.positions.map(pos => (
-            <PitchPosition
-              key={pos.id}
-              position={pos}
-              player={teamFormation.starters[pos.id]}
-              players={players}
-              isOver={overDroppable === `position-${pos.id}`}
-            />
-          ))}
-        </Pitch>
+        {selectedMatch ? (
+          <DndContext sensors={sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd}>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Left Column - Available Players */}
+              <div className="lg:col-span-1">
+                <div className="rounded p-4 mb-4 border border-border bg-sidebar">
+                  <h3 className="text-white font-semibold mb-2">Match Details</h3>
+                  <p className="text-lg font-bold text-accent">
+                    {selectedMatch.homeTeam} vs {selectedMatch.awayTeam}
+                  </p>
+                  <p className="text-sm text-text-secondary">
+                    {formatMatchDate(selectedMatch.date)} {selectedMatch.time && `• ${formatTime(selectedMatch.time)}`}
+                  </p>
+                  <div className="flex gap-4 mt-3">
+                    <span className="text-sm text-green">Available: {availableCount}</span>
+                    <span className="text-sm text-red-500">Unavailable: {unavailableCount}</span>
+                  </div>
+                </div>
 
-        {/* Subs & Actions */}
-        <div
-          className="rounded p-4 border"
-          style={{ backgroundColor: theme.colors.sidebar, borderColor: theme.colors.border }}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-white font-semibold">Substitutes</h3>
-            <div className="flex gap-2">
-              <button
-                onClick={resetFormation}
-                className="flex items-center gap-2 px-3 py-1.5 text-white text-sm rounded transition-colors border border-white/20 hover:bg-white/10"
-              >
-                <RotateCcw className="w-4 h-4" />
-                Reset
-              </button>
-              {isAdmin && onConfirm && (
-                <button
-                  onClick={onConfirm}
-                  className="flex items-center gap-2 px-4 py-1.5 text-black text-sm rounded font-semibold transition-colors"
-                  style={{ backgroundColor: theme.colors.green }}
-                >
-                  <Check className="w-4 h-4" />
-                  Confirm
-                </button>
+                <BenchArea
+                  players={players}
+                  matchFormation={matchFormation}
+                  matchTeam={matchTeam}
+                  availability={matchAvailability}
+                  isOver={overDroppable === 'bench'}
+                />
+              </div>
+
+              {/* Center Column - Pitch */}
+              <div className="lg:col-span-2 space-y-4">
+                {/* Formation Selector */}
+                <div className="flex items-center justify-between rounded p-4 border border-border bg-sidebar">
+                  <button
+                    onClick={() => cycleFormation(-1)}
+                    disabled={!isAdmin}
+                    className="p-2 rounded transition-colors hover:bg-white/10 disabled:opacity-50"
+                  >
+                    <ChevronLeft className="w-6 h-6 text-white" />
+                  </button>
+
+                  <div className="text-center">
+                    <p className="text-xs mb-1 text-text-muted">{currentFormation.category}</p>
+                    <h2 className="text-3xl font-bold text-accent">{currentFormation.name}</h2>
+                    <p className="text-sm text-text-secondary">Formation</p>
+                  </div>
+
+                  <button
+                    onClick={() => cycleFormation(1)}
+                    disabled={!isAdmin}
+                    className="p-2 rounded transition-colors hover:bg-white/10 disabled:opacity-50"
+                  >
+                    <ChevronRight className="w-6 h-6 text-white" />
+                  </button>
+                </div>
+
+                {/* Pitch */}
+                <Pitch>
+                  {currentFormation.positions.map(pos => (
+                    <PitchPosition
+                      key={pos.id}
+                      position={pos}
+                      player={matchFormation.starters[pos.id]}
+                      players={players}
+                      isOver={overDroppable === `position-${pos.id}`}
+                    />
+                  ))}
+                </Pitch>
+
+                {/* Subs & Actions */}
+                <div className="rounded p-4 border border-border bg-sidebar">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-white font-semibold">Substitutes</h3>
+                    {isAdmin && (
+                      <button
+                        onClick={resetFormation}
+                        className="flex items-center gap-2 px-3 py-1.5 text-white text-sm rounded transition-colors border border-white/20 hover:bg-white/10"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-5 gap-2">
+                    {[0, 1, 2, 3, 4].map((idx) => (
+                      <SubSlot
+                        key={idx}
+                        index={idx}
+                        player={matchFormation.subs?.[idx] || null}
+                        players={players}
+                        isOver={overDroppable === `sub-${idx}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Drag Overlay */}
+            <DragOverlay>
+              {activeDragPlayer && (
+                <div className="flex flex-col items-center">
+                  <div className="w-14 h-14 rounded-full shadow-2xl flex items-center justify-center border-2 border-white font-bold text-white text-lg bg-green">
+                    {activeDragPlayer.number || '?'}
+                  </div>
+                  <div className="mt-1 px-2 py-0.5 bg-black/80 rounded text-xs font-semibold text-white">
+                    {activeDragPlayer.name.split(' ')[0]}
+                  </div>
+                </div>
               )}
-            </div>
-          </div>
-          <div className="grid grid-cols-5 gap-2">
-            {[0, 1, 2, 3, 4].map((idx) => (
-              <SubSlot key={idx} index={idx} player={teamFormation.subs?.[idx] || null} players={players} isOver={overDroppable === `sub-${idx}`} />
-            ))}
-          </div>
-        </div>
-
-        {/* Available Players */}
-        <BenchArea players={players} formations={formations} team={team} isOver={overDroppable === 'bench'} />
-      </div>
-
-      {/* Drag Overlay */}
-      <DragOverlay>
-        {activeDragPlayer && (
-          <div className="flex flex-col items-center">
-            <div
-              className="w-14 h-14 rounded-full shadow-2xl flex items-center justify-center border-2 border-white font-bold text-white text-lg"
-              style={{ backgroundColor: theme.colors.green }}
-            >
-              {activeDragPlayer.number || '?'}
-            </div>
-            <div className="mt-1 px-2 py-0.5 bg-black/80 rounded text-xs font-semibold text-white">
-              {activeDragPlayer.name.split(' ')[0]}
-            </div>
+            </DragOverlay>
+          </DndContext>
+        ) : (
+          <div className="rounded p-8 text-center bg-card">
+            <p className="text-text-secondary">Select a match above to build the formation.</p>
           </div>
         )}
-      </DragOverlay>
-    </DndContext>
+      </div>
+    </div>
   )
 }
 

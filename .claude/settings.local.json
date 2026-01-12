@@ -10,7 +10,12 @@
       "WebFetch(domain:cdpn.io)",
       "Bash(dir \"C:\\\\football-manager\\\\src\")",
       "Bash(dir:*)",
-      "mcp__ide__getDiagnostics"
+      "mcp__ide__getDiagnostics",
+      "Bash(npm run build:*)",
+      "Bash(npm run lint)",
+      "Bash(git remote add:*)",
+      "Bash(git add:*)",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\nAdd club settings, custom dropdown, and match-centric architecture \\(v1.1.0\\)\n\n- Add club settings section in Admin Panel for club name configuration\n- Add custom styled dropdown component with team logos\n- Display home team logo in sidebar header\n- Redesign to match-centric architecture with MATCHES as single source of truth\n- Store formations per-match instead of per-team\n- Add roster match cycling with Previous/Next controls\n- Integrate formation manager with player availability status\n- Simplify sidebar design with bottom admin login\n- Fix date display format and time format \\(12hr\\)\n- Add CHANGELOG.md documenting v1.0.0 and v1.1.0 changes\n\nCo-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>\nEOF\n\\)\")"
     ]
   }
 }
